@@ -1,7 +1,7 @@
 {
   "name": "vdesk",
   "private": true,
-  "version": "0.3.7",
+  "version": "0.3.8",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -48,6 +48,7 @@
     "verify:d30": "node scripts/verify-d30.mjs",
     "verify:d37": "node scripts/verify-d37.mjs",
     "verify:d32": "node scripts/verify-d32.mjs",
+    "verify:d38": "node scripts/verify-d38.mjs",
     "desktop:dev": "npm run build && electron .",
     "desktop:pack": "npm run build && electron-builder --dir",
     "dist:win": "node scripts/dist-win.mjs",

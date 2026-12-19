@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { AnswerImageList } from '@/components/paper/AnswerImages'
 import { StemImageList } from '@/components/paper/StemImages'
 import { AddToBankButton } from '@/components/bank/AddToBankButton'
+import { readOnlyBlankRenderer } from '@/components/paper/examBlanks'
 import { toast } from '@/core/store/toast'
 import type { AttemptResult, AttemptResultItem } from '@/core/attempts'
 import { attemptService } from '@/core/attempts'
@@ -483,7 +484,11 @@ function ResultItem({ item, groupNumber }: { item: AttemptResultItem; groupNumbe
         <AddToBankButton question={question} size="sm" source="结果页入库" />
       </div>
 
-      <BBCodeView source={question.stem} className="mt-1.5 break-words text-[13px]" />
+      <BBCodeView
+        source={question.stem}
+        className="mt-1.5 break-words text-[13px]"
+        renderText={question.type === 'fill' ? readOnlyBlankRenderer(question.stem, question.blankWidth) : undefined}
+      />
       <StemImageList
         blobIds={question.stemImages}
         size="sm"

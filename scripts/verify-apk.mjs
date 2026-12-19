@@ -28,12 +28,12 @@ const AAPT2 = path.join(BT, 'aapt2.exe')
 const APKSIGNER = path.join(BT, 'apksigner.bat')
 const ZIPALIGN = path.join(BT, 'zipalign.exe')
 const TAR = 'C:/Windows/System32/tar.exe'
-const APK = path.resolve(ROOT, process.env.VDESK_APK || 'release/VDesk-0.3.7.apk')
+const APK = path.resolve(ROOT, process.env.VDESK_APK || 'release/VDesk-0.3.8.apk')
 const ARTIFACTS = path.join(ROOT, 'artifacts')
 const STARTED = Date.now()
 const EXPECTED = {
   package: 'com.vdesk.app',
-  versionName: process.env.VDESK_EXPECT_VERSION || '0.3.7',
+  versionName: process.env.VDESK_EXPECT_VERSION || '0.3.8',
   minSdkMax: 24,
   targetSdk: 34,
   labelKeyword: 'V书桌',

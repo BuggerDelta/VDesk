@@ -12,6 +12,8 @@ import type {
   VNode,
 } from '@/core/types'
 import {
+  blankMarkerIndexes,
+  clampBlankWidth,
   defaultOptions,
   isChoiceType,
   isGroupType,
@@ -39,6 +41,7 @@ export interface QuestionDraft {
   stemImages?: string[]
   options?: { id: string; content: string }[]
   blankCount?: number
+  blankWidth?: number
   answer: string
   analysis?: string
   /** 题目默认分值（新建时写入题目；编辑试卷时不覆盖共享题目的默认分） */
@@ -152,7 +155,8 @@ export function validateQuestionDraft(draft: QuestionDraft): string | null {
   }
   if (draft.type === 'fill') {
     const blanks = splitFillAnswer(draft.answer)
-    const blankCount = draft.blankCount ?? blanks.length
+    const maxMarker = blankMarkerIndexes(draft.stem).reduce((max, index) => Math.max(max, index), 0)
+    const blankCount = Math.max(1, draft.blankCount ?? blanks.length, maxMarker)
     if (blankCount < 1) return '填空数量至少为 1'
     if (blanks.length !== blankCount) {
       return `已填写 ${blanks.length} 个空，与空格数 ${blankCount} 不一致`
@@ -221,8 +225,13 @@ export function normalizeQuestionDraft(draft: QuestionDraft): QuestionDraft {
   const answer = normalizeAnswer(type, draft.answer ?? '')
   const blankCount =
     type === 'fill'
-      ? Math.max(1, draft.blankCount ?? (splitFillAnswer(answer).length || 1))
+      ? Math.max(
+          1,
+          draft.blankCount ?? (splitFillAnswer(answer).length || 1),
+          blankMarkerIndexes(draft.stem).reduce((max, index) => Math.max(max, index), 0),
+        )
       : undefined
+  const blankWidth = type === 'fill' ? clampBlankWidth(draft.blankWidth) : undefined
   const subjective = isSubjectiveType(type)
 
   return {
@@ -232,6 +241,7 @@ export function normalizeQuestionDraft(draft: QuestionDraft): QuestionDraft {
     stemImages: Array.from(new Set(draft.stemImages ?? [])).filter(Boolean),
     options,
     blankCount,
+    blankWidth,
     answer,
     analysis: draft.analysis?.trim() || undefined,
     score: clampScore(draft.score),
@@ -713,6 +723,7 @@ export async function importQuestionSnapshot(
     stemImages: snapshot.stemImages,
     options: snapshot.options,
     blankCount: snapshot.blankCount,
+    blankWidth: snapshot.blankWidth,
     answer: snapshot.answer,
     analysis: snapshot.analysis,
     score: snapshot.score,

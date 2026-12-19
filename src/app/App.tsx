@@ -139,7 +139,7 @@ export function App() {
   }), [navigate])
 
   return (
-    <div className="flex h-full bg-desk">
+    <div data-app-shell className="flex h-full bg-desk print:block print:h-auto print:overflow-visible">
       <aside className="hidden w-16 shrink-0 flex-col items-center gap-1 border-r border-line bg-paper py-3 md:flex">
         <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-lg font-bold text-white serif">
           V
@@ -190,14 +190,18 @@ export function App() {
         </NavLink>
       </aside>
 
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <main data-app-main className="flex min-h-0 min-w-0 flex-1 flex-col print:block print:h-auto print:overflow-visible">
         <MobileTopBar
           title={pageTitle(location.pathname)}
           onSearch={() => setSearchOpen(true)}
           onMenu={() => setNavOpen(true)}
         />
         {/* key 让每次路由切换重放一次 180ms 淡入位移（prefers-reduced-motion 下自动关闭） */}
-        <div key={location.pathname} className="min-h-0 flex-1 animate-fade-up overflow-auto">
+        <div
+          key={location.pathname}
+          data-app-scroll
+          className="min-h-0 flex-1 animate-fade-up overflow-auto print:block print:h-auto print:overflow-visible"
+        >
           <Outlet />
         </div>
       </main>

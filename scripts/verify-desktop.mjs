@@ -140,7 +140,7 @@ async function run() {
 
   await step('启动与桌面', async () => {
     const welcome = (await page.locator('[data-desk-welcome]').innerText()).trim()
-    check('桌面欢迎语正确', welcome === 'Welcome back, VLearner!', welcome)
+    check('桌面欢迎语正确', welcome === '现在学点啥？', welcome)
     const greeting = await page.locator('[data-desk-greeting]').innerText()
     check('时段问候存在', /(凌晨好|早上好|中午好|下午好|晚上好)，同学/.test(greeting), greeting)
     const clock = (await page.locator('[data-desk-clock-value]').innerText()).trim()
@@ -176,6 +176,7 @@ async function run() {
     check('刷新后计划仍在（IndexedDB 持久化）', true)
     const item = page.locator('li[data-plan-item]').filter({ hasText: title }).first()
     await item.locator('[data-plan-delete]').click()
+    await page.click('[data-confirm-ok]')
     await page.waitForFunction(t => !Array.from(document.querySelectorAll('[data-plan-title]')).some(e => (e.textContent || '').includes(t)), title, { timeout: 15000 })
     check('删除计划后列表恢复', true)
   })

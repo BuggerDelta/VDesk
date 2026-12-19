@@ -3,14 +3,25 @@ import { Flag } from 'lucide-react'
 import clsx from 'clsx'
 import { BBCodeView } from '@/core/bbcode'
 import type { PaperItem } from '@/core/papers'
-import { DEFAULT_ESSAY_WORDS, essayAnswerRows, questionTypeLabel, typeBadgeClass } from '@/core/utils/questions'
+import {
+  DEFAULT_ESSAY_WORDS,
+  blankMarkerIndexes,
+  clampBlankWidth,
+  effectiveBlankCount,
+  essayAnswerRows,
+  questionTypeLabel,
+  typeBadgeClass,
+} from '@/core/utils/questions'
 import { AddToBankButton } from '@/components/bank/AddToBankButton'
 import { AnswerImagesEditor } from './AnswerImages'
 import { StemImageList } from './StemImages'
+import { createBlankTextRenderer, inlineBlankWidth } from './examBlanks'
 
 const CHOICE_INPUT_CLASS = 'h-4 w-4 shrink-0 cursor-pointer accent-accent'
 const FILL_INPUT_CLASS =
   'h-9 w-full rounded-ctrl border border-line bg-paper px-2.5 text-[13px] text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:bg-surface focus-ring'
+const INLINE_FILL_INPUT_CLASS =
+  'mx-1 inline-block h-8 rounded-ctrl border border-line bg-paper px-2 text-[13px] text-ink align-middle outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:bg-surface focus-ring'
 const SUBJECTIVE_TEXTAREA_CLASS =
   'w-full resize-y rounded-ctrl border border-line bg-paper px-3 py-2.5 text-[13px] leading-relaxed text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:bg-surface focus-ring'
 
@@ -47,8 +58,18 @@ export function AnswerQuestion({
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean)
-  const blankCount = Math.max(1, question.blankCount ?? 0, answer.split('|||').length)
+  const blankCount = Math.max(
+    1,
+    effectiveBlankCount({ blankCount: question.blankCount, stem: question.stem }),
+    answer.split('|||').length,
+  )
   const blanks = answer.split('|||')
+  /** 题干中以 {{n}} 嵌入的空序号（这些空直接渲染在题干里，不再在下方重复列出） */
+  const embeddedBlanks = new Set(blankMarkerIndexes(question.stem))
+  const extraBlanks = Array.from({ length: blankCount }, (_, position) => position).filter(
+    (position) => !embeddedBlanks.has(position + 1),
+  )
+  const blankWidthStyle = inlineBlankWidth(question.blankWidth)
   /** 作文题字数要求与作答区行数（rows / minHeight 明显大于解答与主观题） */
   const essayWords = Math.max(50, Math.round(question.wordLimit ?? DEFAULT_ESSAY_WORDS))
   const essayRows = essayAnswerRows(question.wordLimit)
@@ -116,7 +137,27 @@ export function AnswerQuestion({
       </div>
 
       {question.stem ? (
-        <BBCodeView source={question.stem} className="break-words" />
+        question.type === 'fill' && embeddedBlanks.size > 0 ? (
+          <BBCodeView
+            source={question.stem}
+            className="break-words"
+            renderText={createBlankTextRenderer((blankIndex) => (
+              <input
+                key={`inline-blank-${blankIndex}`}
+                value={blanks[blankIndex - 1] ?? ''}
+                onChange={(event) => setBlank(blankIndex - 1, event.target.value)}
+                onBlur={onBlurSave}
+                data-inline-fill-blank={blankIndex}
+                aria-label={`第 ${index} 题 第 ${blankIndex} 空`}
+                placeholder={`空${blankIndex}`}
+                style={{ width: blankWidthStyle }}
+                className={INLINE_FILL_INPUT_CLASS}
+              />
+            ))}
+          />
+        ) : (
+          <BBCodeView source={question.stem} className="break-words" />
+        )
       ) : (
         <p className="text-[14px] leading-relaxed text-muted">（题干为空）</p>
       )}
@@ -230,8 +271,8 @@ export function AnswerQuestion({
 
         {/* 填空 */}
         {question.type === 'fill' && (
-          <div className="space-y-2">
-            {Array.from({ length: blankCount }, (_, position) => (
+          <div className={clsx('space-y-2', extraBlanks.length === 0 && 'hidden')}>
+            {extraBlanks.map((position) => (
               <label key={position} className="flex items-center gap-2">
                 <span className="w-14 shrink-0 text-[12px] text-muted">第 {position + 1} 空</span>
                 <input

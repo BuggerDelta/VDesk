@@ -2,6 +2,7 @@
 import clsx from 'clsx'
 import { BBCodeView } from '@/core/bbcode'
 import type { Question } from '@/core/types'
+import { readOnlyBlankRenderer } from '@/components/paper/examBlanks'
 import {
   answerPreview,
   difficultyLabel,
@@ -55,7 +56,11 @@ export function WrongQuestionView({ question, showAnswer = false, className }: W
       </div>
 
       {question.stem ? (
-        <BBCodeView source={question.stem} className="break-words text-[13px]" />
+        <BBCodeView
+          source={question.stem}
+          className="break-words text-[13px]"
+          renderText={question.type === 'fill' ? readOnlyBlankRenderer(question.stem, question.blankWidth) : undefined}
+        />
       ) : (
         <p className="text-[13px] text-muted">（题干为空）</p>
       )}

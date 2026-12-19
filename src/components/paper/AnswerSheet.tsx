@@ -5,6 +5,7 @@ import { BBCodeView } from '@/core/bbcode'
 import type { PaperItem } from '@/core/papers'
 import {
   DEFAULT_ESSAY_WORDS,
+  effectiveBlankCount,
   isGroupType,
   isMaterialType,
   questionTypeLabel,
@@ -61,7 +62,11 @@ function SheetRow({
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean)
-  const blankCount = Math.max(1, question.blankCount ?? 0, answer.split('|||').length)
+  const blankCount = Math.max(
+    1,
+    effectiveBlankCount({ blankCount: question.blankCount, stem: question.stem }),
+    answer.split('|||').length,
+  )
   const blanks = answer.split('|||')
   const essayWords = Math.max(50, Math.round(question.wordLimit ?? DEFAULT_ESSAY_WORDS))
   const supportsImages = IMAGE_TYPES.includes(question.type) || !CHOICE_TYPES.includes(question.type)

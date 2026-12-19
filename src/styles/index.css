@@ -190,12 +190,45 @@ body {
 
 /* 打印：隐藏应用外壳（侧栏 / AI 抽屉 / 工具栏），只保留 printable 内容 */
 @media print {
+  /* 应用外壳默认是「整屏固定高度 + 内部滚动」，打印时必须还原为文档流，否则只能打印出第一页 */
+  html, body, #root {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
   html, body { background: #fff !important; }
+  [data-app-shell],
+  [data-app-main],
+  [data-app-scroll] {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    flex: none !important;
+    overflow: visible !important;
+  }
   aside,
   [data-ai-drawer],
   [data-no-print] { display: none !important; }
   main { overflow: visible !important; }
   .animate-fade-up { animation: none !important; }
+  /* 题目 / 材料 / 大题允许跨页拆分，避免超高题目整块挪页后溢出丢失 */
+  [data-print-page],
+  [data-print-question],
+  [data-print-group],
+  [data-print-material] {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+  [data-print-question],
+  [data-print-group],
+  [data-print-material] {
+    overflow: visible !important;
+  }
+  .print-sheet {
+    overflow: visible !important;
+  }
   .print-sheet {
     box-shadow: none !important;
     border: 0 !important;

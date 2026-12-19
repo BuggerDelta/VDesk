@@ -65,8 +65,10 @@ export interface WrongFacets {
 }
 
 const DAY = 24 * 3600 * 1000
-/** 艾宾浩斯简化间隔（天），按复习次数递增 */
-const REVIEW_INTERVALS = [1, 3, 7, 15]
+/** 艾宾浩斯简化间隔（天），按复习次数递增：新错题当天先复习，之后 1/3/7/14/30 天 */
+const REVIEW_INTERVALS = [1, 3, 7, 14, 30]
+/** 新错题加入后立即到期（推荐当天复习） */
+export const WRONG_INITIAL_INTERVAL_DAYS = 0
 
 function startOfToday(): number {
   const start = new Date()
@@ -210,7 +212,7 @@ export async function updateWrongItem(id: string, patch: WrongPatch): Promise<Wr
 
 /**
  * 设置掌握度并计入一次复习：
- * reviewCount + 1、更新 lastReviewedAt，并按 1/3/7/15 天推下次复习时间。
+ * reviewCount + 1、更新 lastReviewedAt，并按 1/3/7/14/30 天推下次复习时间。
  */
 export async function setMastery(
   ids: string[],

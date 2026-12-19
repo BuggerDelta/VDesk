@@ -13,8 +13,11 @@ import {
   type QuestionScoring,
 } from '@/core/papers'
 import {
+  DEFAULT_BLANK_WIDTH,
   DEFAULT_ESSAY_WORDS,
   QUESTION_TYPES,
+  blankMarkerIndexes,
+  clampBlankWidth,
   defaultOptions,
   difficultyLabel,
   essayAnswerChars,
@@ -91,6 +94,8 @@ export function QuestionEditor({
   const [options, setOptions] = useState<Option[]>(() => defaultOptions(4))
   const [answers, setAnswers] = useState<Partial<Record<QuestionType, string>>>({})
   const [blankCount, setBlankCount] = useState(1)
+  /** 填空题每个空的宽度（px，40–480）；用文本状态避免输入过程被 clamp 打断 */
+  const [blankWidthText, setBlankWidthText] = useState(String(DEFAULT_BLANK_WIDTH))
   const [analysis, setAnalysis] = useState('')
   const [score, setScore] = useState(initialScoring?.score ?? DEFAULT_SCORE)
   const [partialScoreText, setPartialScoreText] = useState(
@@ -137,6 +142,7 @@ export function QuestionEditor({
     )
     setAnswers(initial ? { [baseType]: initial.answer } : {})
     setBlankCount(initial?.blankCount ?? 1)
+    setBlankWidthText(String(clampBlankWidth(initial?.blankWidth)))
     setAnalysis(initial?.analysis ?? '')
     setScore(scoringScore ?? initial?.score ?? DEFAULT_SCORE)
     setPartialScoreText(scoringPartial !== undefined ? String(scoringPartial) : '')
@@ -203,6 +209,12 @@ export function QuestionEditor({
     [type, answer],
   )
   const filledBlanks = useMemo(() => splitFillAnswer(answers.fill ?? '').length, [answers.fill])
+  /** 题干占位符 {{n}} 引用的最大空序号（编辑器内有效空数至少覆盖它） */
+  const stemBlankMax = useMemo(
+    () => (type === 'fill' ? blankMarkerIndexes(stem).reduce((max, index) => Math.max(max, index), 0) : 0),
+    [type, stem],
+  )
+  const effectiveBlankTotal = Math.max(1, blankCount, stemBlankMax)
 
   function touch() {
     if (!dirty) setDirty(true)
@@ -310,7 +322,8 @@ export function QuestionEditor({
       stem,
       stemImages,
       options: hasOptions ? options : type === 'judge' ? judgeOptions() : undefined,
-      blankCount: type === 'fill' ? blankCount : undefined,
+      blankCount: type === 'fill' ? effectiveBlankTotal : undefined,
+      blankWidth: type === 'fill' ? clampBlankWidth(Number(blankWidthText.trim()) || DEFAULT_BLANK_WIDTH) : undefined,
       answer: isGroupDraft ? '' : answer,
       analysis: isMaterial ? undefined : analysis,
       score: isMaterial || isGroupDraft ? 0 : score,
@@ -586,6 +599,28 @@ export function QuestionEditor({
                   placeholder="支持 BBCode，如 [b]加粗[/b]；公式与富文本将在 D7 升级"
                   className={textareaBase}
                 />
+                {type === 'fill' && (
+                  <div className="mt-1.5 rounded-ctrl border border-dashed border-line bg-paper px-2.5 py-2 text-[11px] leading-relaxed text-muted">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        在题干中写 <code className="rounded bg-code-soft px-1">{'{{1}}'}</code>、
+                        <code className="rounded bg-code-soft px-1">{'{{2}}'}</code> 可把空直接嵌入题干（序号即第几空）；
+                        不写占位符则各空统一排在题干下方。
+                      </span>
+                      <button
+                        type="button"
+                        data-insert-blank-marker
+                        onClick={() => {
+                          setStem((prev) => `${prev.trimEnd()} {{${effectiveBlankTotal + 1}}}`.trimStart())
+                          touch()
+                        }}
+                        className={smallButton}
+                      >
+                        插入空 {'{{' + (effectiveBlankTotal + 1) + '}}'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </section>
 
               {stemImagesSection}
@@ -685,7 +720,7 @@ export function QuestionEditor({
 
                 {type === 'fill' && (
                   <>
-                    <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
+                    <div className="grid gap-3 sm:grid-cols-[120px_140px_1fr]">
                       <label className="block">
                         <span className="mb-1 block text-[11px] text-muted">填空数量</span>
                         <input
@@ -703,6 +738,24 @@ export function QuestionEditor({
                         />
                       </label>
                       <label className="block">
+                        <span className="mb-1 block text-[11px] text-muted">空的大小（宽 px）</span>
+                        <input
+                          type="number"
+                          min={40}
+                          max={480}
+                          step={10}
+                          value={blankWidthText}
+                          onChange={(event) => {
+                            setBlankWidthText(event.target.value)
+                            touch()
+                          }}
+                          onBlur={() => setBlankWidthText(String(clampBlankWidth(Number(blankWidthText.trim()) || DEFAULT_BLANK_WIDTH)))}
+                          aria-label="空的大小（宽 px）"
+                          data-blank-width-input
+                          className={inputBase}
+                        />
+                      </label>
+                      <label className="block">
                         <span className="mb-1 block text-[11px] text-muted">填空题答案</span>
                         <textarea
                           aria-label="填空题答案"
@@ -715,8 +768,8 @@ export function QuestionEditor({
                       </label>
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                      <span className={filledBlanks === blankCount ? 'text-success' : 'text-warning'}>
-                        已填写 {filledBlanks} 空 / 需要 {blankCount} 空
+                      <span className={filledBlanks === effectiveBlankTotal ? 'text-success' : 'text-warning'}>
+                        已填写 {filledBlanks} 空 / 需要 {effectiveBlankTotal} 空
                       </span>
                       <span className="text-muted">多个空用 ||| 分隔，同一空多个答案用 / 分隔</span>
                     </div>

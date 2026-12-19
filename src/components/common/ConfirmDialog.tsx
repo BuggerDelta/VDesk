@@ -40,6 +40,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           </button>
           <button
             type="button"
+            data-confirm-ok
             onClick={() => void onConfirm()}
             className={
               'rounded-ctrl px-3.5 py-1.5 text-sm text-white transition focus-ring ' +

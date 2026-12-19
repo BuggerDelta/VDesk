@@ -20,6 +20,7 @@ import { NoteList, type NoteListFilter } from '@/components/note/NoteList'
 import { kvRepo } from '@/core/db/repos'
 import { noteWordCount, notesService, type NoteFacets } from '@/core/notes'
 import { toast } from '@/core/store/toast'
+import { AddToPlanButton } from '@/modules/vdesk/study/AddToPlanButton'
 import type { Note } from '@/core/types'
 
 const EMPTY_FACETS: NoteFacets = { total: 0, pinned: 0, tags: [] }
@@ -600,6 +601,7 @@ export function NotePage() {
                   spellCheck={false}
                   className="min-w-0 flex-1 rounded border-0 bg-transparent px-1 py-0.5 text-lg font-semibold text-ink outline-none placeholder:text-muted/50 focus-ring"
                 />
+                <AddToPlanButton kind="note" sourceId={note.id} title={displayTitle(titleDraft)} className="h-7 text-[12px]" />
                 <div className="flex shrink-0 items-center gap-2 text-[11px] text-muted">
                   <span
                     data-note-status

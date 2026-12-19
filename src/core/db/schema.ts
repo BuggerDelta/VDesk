@@ -3,6 +3,9 @@ import type {
   VNode, Question, Paper, Attempt, WrongItem, Note, PlanItem,
   ChatSession, ChatMessage, OpLog, BankItem,
 } from '@/core/types'
+import type {
+  StudyZone, StudyTask, StudyTimeWindow, StudyDayUsage, StudyEvent, StudyRecurrenceException,
+} from '@/core/study/types'
 
 export interface BlobRow {
   id: string
@@ -32,6 +35,12 @@ export class VDeskDatabase extends Dexie {
   settings!: Table<KVRow, string>
   kv!: Table<KVRow, string>
   bankItems!: Table<BankItem, string>
+  studyZones!: Table<StudyZone, string>
+  studyTasks!: Table<StudyTask, string>
+  studyWindows!: Table<StudyTimeWindow, string>
+  studyUsage!: Table<StudyDayUsage, string>
+  studyEvents!: Table<StudyEvent, string>
+  studyExceptions!: Table<StudyRecurrenceException, [string, string]>
 
   constructor() {
     super('vdesk')
@@ -53,6 +62,15 @@ export class VDeskDatabase extends Dexie {
     // v2（0.3.7）：题库表；题目支持大题（children）与题干配图（stemImages）
     this.version(2).stores({
       bankItems: 'id, subject, type, updatedAt, *tags',
+    })
+    // v3（0.3.8）：时间管理（学习工作台）—— 分区 / 任务 / 额度窗口 / 当日用量 / 记账事件 / 重复任务例外
+    this.version(3).stores({
+      studyZones: 'id',
+      studyTasks: 'id, parentId, zoneId, status, seriesId, linkKind, linkId, plannedDate, order',
+      studyWindows: 'id, zoneId',
+      studyUsage: 'dayKey',
+      studyEvents: 'id, taskId, dayKey, at',
+      studyExceptions: '[seriesId+dayKey], seriesId',
     })
   }
 }

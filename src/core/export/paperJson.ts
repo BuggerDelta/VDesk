@@ -112,6 +112,7 @@ export async function importPaperPayload(
       stemImages: question.stemImages ?? [],
       options: question.options,
       blankCount: question.blankCount,
+      blankWidth: question.blankWidth,
       answer: question.answer ?? '',
       analysis: question.analysis,
       score: question.score ?? 5,

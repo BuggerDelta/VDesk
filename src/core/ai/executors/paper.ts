@@ -33,7 +33,7 @@ const TYPE_HINTS: Partial<Record<QuestionType, string>> = {
   multiple: '多选题需要 options（至少 2 个）与 answer（至少 2 个正确选项 id，如 A,C）',
   variant: '不定项选择题需要 options 与 answer（1 个或多个正确选项 id）',
   judge: '判断题 answer 用 T（正确）或 F（错误）',
-  fill: '填空题多个空用 ||| 分隔，blankCount 必须与空的个数一致',
+  fill: '填空题多个空用 ||| 分隔，blankCount 必须与空的个数一致；可在题干中写 {{1}}、{{2}}… 把空嵌入题干指定位置，blankWidth 设置每个空宽度（40~480px，默认 120）',
   answer: '解答题需要 answer（解答过程 / 参考答案），可选 rubric 作为 AI 判题标准',
   subjective: '主观题需要 answer（参考要点 / 示例答案），可选 rubric 作为 AI 判题标准',
   essay: '作文题需要 answer（评分参考，可留空），可用 wordLimit 设置字数要求（50~5000，默认 600），可选 rubric 作为 AI 判题标准',
@@ -43,7 +43,7 @@ const TYPE_HINTS: Partial<Record<QuestionType, string>> = {
 
 const PAPER_PATCH_KEYS = ['title', 'subject', 'kind', 'durationMin', 'description', 'tags']
 const QUESTION_PATCH_KEYS = [
-  'type', 'subject', 'stem', 'stemImages', 'options', 'blankCount', 'answer',
+  'type', 'subject', 'stem', 'stemImages', 'options', 'blankCount', 'blankWidth', 'answer',
   'analysis', 'score', 'difficulty', 'tags', 'source', 'aiGrading', 'rubric', 'wordLimit',
 ]
 
@@ -955,6 +955,7 @@ const questionCreate: ToolDef = {
         description: '选择题选项；id 省略时按 A/B/C… 生成；content 支持 BBCode（含 [math] 公式）',
       },
       blankCount: { type: 'number', description: '填空题的空数' },
+      blankWidth: { type: 'number', description: '填空题每个空的宽度（px，40~480，默认 120）' },
       answer: { type: 'string', description: '答案：单选 A；多选 A,C；判断 T/F；填空用 ||| 分隔；解答题填解答过程 / 参考答案，主观题填参考要点，作文题填评分参考（可留空）；均支持 BBCode' },
       analysis: { type: 'string', description: '解析（可选，支持 BBCode）' },
       score: { type: 'number', description: '题目默认分值，默认 5' },
@@ -985,6 +986,8 @@ const questionCreate: ToolDef = {
     if (isArgError(options)) return options.error
     const blankCount = parseNum(args, 'blankCount', '空数', { min: 1, max: 100, integer: true })
     if (isArgError(blankCount)) return blankCount.error
+    const blankWidth = parseNum(args, 'blankWidth', '空宽', { min: 40, max: 480, integer: true })
+    if (isArgError(blankWidth)) return blankWidth.error
     const answer = parseStr(args, 'answer', '答案')
     if (isArgError(answer)) return answer.error
     const analysis = parseStr(args, 'analysis', '解析')
@@ -1013,6 +1016,7 @@ const questionCreate: ToolDef = {
       stemImages: stemImages.value,
       options: options.value,
       blankCount: blankCount.value,
+      blankWidth: blankWidth.value,
       answer: answer.value ?? '',
       analysis: analysis.value || undefined,
       score: score.value ?? 5,
@@ -1075,7 +1079,7 @@ const questionUpdate: ToolDef = {
       id: { type: 'string', description: '题目 id' },
       patch: {
         type: 'object',
-        description: '要修改的字段，可含 type / subject / stem / stemImages / options / blankCount / answer / analysis / score / difficulty / tags / source / aiGrading / rubric / wordLimit（作文题字数要求 50~5000）；其中 stem / options.content / answer / analysis / rubric 支持 BBCode',
+        description: '要修改的字段，可含 type / subject / stem / stemImages / options / blankCount / blankWidth / answer / analysis / score / difficulty / tags / source / aiGrading / rubric / wordLimit（作文题字数要求 50~5000）；其中 stem / options.content / answer / analysis / rubric 支持 BBCode；填空题可在 stem 中用 {{1}}、{{2}}… 嵌入空，blankWidth 为空宽（40~480px）',
       },
     },
     required: ['id', 'patch'],
@@ -1105,6 +1109,7 @@ const questionUpdate: ToolDef = {
       stemImages: question.stemImages,
       options: question.options ? question.options.map((option) => ({ ...option })) : undefined,
       blankCount: question.blankCount,
+      blankWidth: question.blankWidth,
       answer: question.answer,
       analysis: question.analysis,
       score: question.score,
@@ -1145,6 +1150,11 @@ const questionUpdate: ToolDef = {
       const parsed = parseNum(patch.value, 'blankCount', '空数', { min: 1, max: 100, integer: true })
       if (isArgError(parsed)) return parsed.error
       draft.blankCount = parsed.value
+    }
+    if ('blankWidth' in patch.value) {
+      const parsed = parseNum(patch.value, 'blankWidth', '空宽', { min: 40, max: 480, integer: true })
+      if (isArgError(parsed)) return parsed.error
+      draft.blankWidth = parsed.value
     }
     if ('answer' in patch.value) {
       const parsed = parseStr(patch.value, 'answer', '答案')
@@ -1203,6 +1213,7 @@ const questionUpdate: ToolDef = {
       stemImages: normalized.stemImages,
       options: normalized.options,
       blankCount: normalized.blankCount,
+      blankWidth: normalized.blankWidth,
       answer: normalized.answer,
       analysis: normalized.analysis,
       score: normalized.score,
@@ -1308,6 +1319,7 @@ const questionCopy: ToolDef = {
       stemImages: [...question.stemImages],
       options: question.options ? question.options.map((option) => ({ ...option })) : undefined,
       blankCount: question.blankCount,
+      blankWidth: question.blankWidth,
       answer: question.answer,
       analysis: question.analysis,
       score: question.score,
@@ -1501,6 +1513,7 @@ function createPayloadFromDraft(draft: QuestionDraft, parentId?: string) {
     stemImages: draft.stemImages,
     options: draft.options,
     blankCount: draft.blankCount,
+    blankWidth: draft.blankWidth,
     answer: draft.answer,
     analysis: draft.analysis,
     score: draft.score,

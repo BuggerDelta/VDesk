@@ -16,6 +16,8 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { TagInput } from '@/components/common/TagInput'
 import { toast } from '@/core/store/toast'
 import { formatMyAnswer, WrongQuestionView } from './WrongQuestionView'
+import { AddToPlanButton } from '@/modules/vdesk/study/AddToPlanButton'
+import { previewText } from '@/modules/vdesk/study/useStudyDesk'
 import { isReviewModeOpen, subscribeReviewMode } from './reviewModeStore'
 
 type NoteStatus = 'idle' | 'saving' | 'saved' | 'error'
@@ -231,6 +233,7 @@ export function WrongDetail({ card, onChanged, onRemove }: WrongDetailProps) {
               <span className="rounded bg-warnsoft px-1.5 py-0.5 text-[11px] text-warning">今日待复习</span>
             )}
             <div className="flex-1" />
+            <AddToPlanButton kind="wrong" sourceId={item.id} title={previewText(question.stem ?? '', 30)} className="h-7 text-[12px]" />
             <button
               type="button"
               onClick={() => setDeleteOpen(true)}

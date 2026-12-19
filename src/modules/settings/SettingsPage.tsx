@@ -22,6 +22,7 @@ import { toast } from '@/core/store/toast'
 import { AiModelsSection } from './AiModelsSection'
 import { AiPermissionSection } from './AiPermissionSection'
 import { AppearanceSection } from './AppearanceSection'
+import { StudySettingsSection } from './StudySettingsSection'
 import type { OpLog } from '@/core/types'
 
 interface OperationLogSectionProps {
@@ -474,6 +475,8 @@ export function SettingsPage() {
       <AiModelsSection onSaved={() => setLogRefreshKey((key) => key + 1)} />
 
       <AiPermissionSection />
+
+      <StudySettingsSection />
 
       <div className="mb-5">
         <OperationLogSection refreshKey={logRefreshKey} />

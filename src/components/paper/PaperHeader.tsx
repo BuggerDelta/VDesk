@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import type { Paper } from '@/core/types'
 import type { PaperStats } from '@/core/papers'
 import { DropdownMenu, type DropdownMenuItem } from '@/components/common/DropdownMenu'
+import { AddToPlanButton } from '@/modules/vdesk/study/AddToPlanButton'
 
 export interface PaperHeaderProps {
   paper: Paper
@@ -164,6 +165,7 @@ export function PaperHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        <AddToPlanButton kind="paper" sourceId={paper.id} title={paper.title} />
         <HeaderButton icon={Settings2} label="编辑属性" onClick={onEditMeta} />
         <HeaderButton
           icon={Play}

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { Fragment } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react'
@@ -17,6 +18,7 @@ import {
 } from '@/core/utils/questions'
 import { AddToBankButton } from '@/components/bank/AddToBankButton'
 import { StemImageList } from './StemImages'
+import { BlankLine, hasInlineBlanks, splitBlankMarkerText } from './examBlanks'
 
 export interface QuestionCardProps {
   item: PaperItem
@@ -123,6 +125,7 @@ function CardBody({ item }: { item: PaperItem }) {
   const { question } = item
   const material = isMaterialType(question.type)
   const preview = previewOf(item)
+  const inlineBlanks = !material && question.type === 'fill' && hasInlineBlanks(preview)
   const tags = isGroupType(question.type) || material ? [] : (question.tags ?? []).slice(0, 6)
   return (
     <>
@@ -132,7 +135,21 @@ function CardBody({ item }: { item: PaperItem }) {
           material ? 'text-muted' : 'text-ink',
         )}
       >
-        {preview || <span className="text-muted/70">{material ? '（暂无内容）' : '（暂无题干）'}</span>}
+        {preview ? (
+          inlineBlanks ? (
+            splitBlankMarkerText(preview).map((part, i) =>
+              part.kind === 'blank' ? (
+                <BlankLine key={`b${i}`} width={question.blankWidth} />
+              ) : (
+                <Fragment key={`t${i}`}>{part.value}</Fragment>
+              ),
+            )
+          ) : (
+            preview
+          )
+        ) : (
+          <span className="text-muted/70">{material ? '（暂无内容）' : '（暂无题干）'}</span>
+        )}
       </p>
       {question.stemImages && question.stemImages.length > 0 && (
         <div className="mt-1.5" data-card-stem-images>
@@ -466,4 +483,3 @@ function IconButton(props: {
     </button>
   )
 }
-

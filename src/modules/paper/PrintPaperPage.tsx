@@ -8,8 +8,11 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { paperService, type PaperItem } from '@/core/papers'
 import type { Paper } from '@/core/types'
 import { StemImageList } from '@/components/paper/StemImages'
+import { BlankLine, readOnlyBlankRenderer } from '@/components/paper/examBlanks'
 import {
   DEFAULT_ESSAY_WORDS,
+  blankMarkerIndexes,
+  effectiveBlankCount,
   essayPrintLines,
   isGroupType,
   isMaterialType,
@@ -135,7 +138,7 @@ export function PrintPaperPage() {
                     data-print-group
                     data-print-group-id={question.id}
                     data-print-group-number={item.groupNumber ?? undefined}
-                    className="break-inside-avoid border-b border-line pb-1"
+                    className="border-b border-line pb-1"
                   >
                     <div className="flex items-baseline justify-between gap-3">
                       <span data-group-title className="text-[14px] font-semibold text-ink">
@@ -163,7 +166,7 @@ export function PrintPaperPage() {
                     key={question.id}
                     data-print-material
                     data-print-material-id={question.id}
-                    className="break-inside-avoid rounded-card border border-line bg-warning/5 p-3"
+                    className="rounded-card border border-line bg-warning/5 p-3"
                   >
                     <BBCodeView source={question.stem} className="break-words text-[13px]" />
                     <StemImageList
@@ -200,19 +203,27 @@ function PrintQuestion({ item }: { item: PaperItem }) {
   const essayWords = Math.max(50, Math.round(question.wordLimit ?? DEFAULT_ESSAY_WORDS))
   /** 作文按「字数 + 200 字」估横线；解答 / 主观题固定 6 条 */
   const writtenLines = isEssay ? essayPrintLines(question.wordLimit) : 6
-  const blankCount = Math.max(1, question.blankCount ?? 1)
+  const blankCount = effectiveBlankCount(question)
+  /** 题干中用 {{n}} 嵌入的空已随题干渲染；未嵌入的空仍逐行列在下方 */
+  const embeddedBlanks = isFill ? new Set(blankMarkerIndexes(question.stem)) : new Set<number>()
+  const extraBlanks = Array.from({ length: blankCount }, (_, idx) => idx + 1).filter(
+    (blankNo) => !embeddedBlanks.has(blankNo),
+  )
 
   return (
     <section
       data-print-question
       data-print-question-id={question.id}
       data-print-index={index ?? undefined}
-      className="break-inside-avoid"
     >
       <div className="flex items-baseline justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
           <span className="shrink-0 text-[14px] font-medium text-ink">{index}.</span>
-          <BBCodeView source={question.stem} className="min-w-0 flex-1 break-words text-[13px]" />
+          <BBCodeView
+            source={question.stem}
+            className="min-w-0 flex-1 break-words text-[13px]"
+            renderText={isFill ? readOnlyBlankRenderer(question.stem, question.blankWidth) : undefined}
+          />
         </div>
         <span className="shrink-0 text-xs tabular-nums text-muted">
           （{questionTypeLabel(question.type)}
@@ -240,11 +251,11 @@ function PrintQuestion({ item }: { item: PaperItem }) {
 
       {isJudge && <p className="mt-2 text-[13px] text-ink">（　　）</p>}
 
-      {isFill && (
+      {isFill && extraBlanks.length > 0 && (
         <div className="mt-2 space-y-2">
-          {Array.from({ length: blankCount }, (_, idx) => (
-            <p key={idx} className="text-[13px] text-ink">
-              （{idx + 1}）____________________________________
+          {extraBlanks.map((blankNo) => (
+            <p key={blankNo} className="text-[13px] text-ink">
+              （{blankNo}）<BlankLine width={question.blankWidth} />
             </p>
           ))}
         </div>

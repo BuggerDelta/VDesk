@@ -1,6 +1,6 @@
 // BBCode 渲染器（docs/03 第 5 节）：AST → React 元素。
 // 白名单映射，未知标签原样降级为文本；不生成 HTML 字符串（KaTeX 除外，公式内容经 KaTeX 安全渲染）。
-import { Fragment, useMemo, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useMemo, type ReactNode } from 'react'
 import katex from 'katex'
 // mhchem 扩展（D28）：给 KaTeX 注册 \ce{}，供 [chem] 化学式 / 化学方程式使用
 import 'katex/contrib/mhchem'
@@ -18,7 +18,15 @@ export interface BBCodeViewProps {
   as?: 'div' | 'span'
   /** 不注入默认字号 / 文字颜色，改为继承父级（纸面页面用更紧凑字号排版时使用） */
   inherit?: boolean
+  /**
+   * 自定义文本节点渲染（可选）：用于把题干里的占位符（如填空 {{1}}）渲染成输入框 / 横线。
+   * 入参是单个文本节点原文（可能含换行），返回的节点必须是行内内容；未提供时按默认文本渲染。
+   */
+  renderText?: (text: string) => ReactNode
 }
+
+/** BBCode 文本节点自定义渲染上下文（由 BBCodeView 的 renderText 属性注入） */
+const BBCodeTextRendererContext = createContext<((text: string) => ReactNode) | null>(null)
 
 const SIZE_MAP: Record<string, string> = {
   '1': '0.8em',
@@ -77,20 +85,31 @@ function trimBlockEdges(nodes: BBCodeNode[]): BBCodeNode[] {
   return out.filter((node) => node.type !== 'text' || node.text.length > 0)
 }
 
-/** 文本节点：源码换行渲染为 <br>（等价于每行自动换行，无需手写 [br]） */
-function renderText(text: string, key: string): ReactNode {
-  if (!text.includes('\n')) return <Fragment key={key}>{text}</Fragment>
+/** 默认文本节点：源码换行渲染为 <br>（等价于每行自动换行，无需手写 [br]） */
+function DefaultText({ text }: { text: string }) {
+  if (!text.includes('\n')) return <>{text}</>
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   return (
-    <Fragment key={key}>
+    <>
       {lines.map((line, index) => (
         <Fragment key={index}>
           {index > 0 ? <br /> : null}
           {line}
         </Fragment>
       ))}
-    </Fragment>
+    </>
   )
+}
+
+/** 文本节点：优先使用 BBCodeView 注入的自定义文本渲染（填空题内联空） */
+function BBCodeText({ text }: { text: string }) {
+  const renderer = useContext(BBCodeTextRendererContext)
+  if (renderer) return <>{renderer(text)}</>
+  return <DefaultText text={text} />
+}
+
+function renderText(text: string, key: string): ReactNode {
+  return <BBCodeText key={key} text={text} />
 }
 
 /** 图片节点：按 blobId 从 IndexedDB 取图 */
@@ -389,7 +408,7 @@ function TagNode({ node, nodeKey }: { node: Extract<BBCodeNode, { type: 'tag' }>
 }
 
 /** BBCode 只读渲染组件（笔记预览 / 题干 / 选项 / 解析等复用） */
-export function BBCodeView({ source, className, as = 'div', inherit = false }: BBCodeViewProps) {
+export function BBCodeView({ source, className, as = 'div', inherit = false, renderText: customRenderText }: BBCodeViewProps) {
   const nodes = useMemo(() => parseBBCode(source ?? ''), [source])
   const classes = clsx(
     'bbcode-view whitespace-pre-wrap leading-relaxed',
@@ -397,16 +416,17 @@ export function BBCodeView({ source, className, as = 'div', inherit = false }: B
     className,
   )
   const content = renderNodes(trimBlockEdges(nodes))
-  if (as === 'span') {
-    return (
+  const body = as === 'span' ? (
       <span data-bbcode-view data-bbcode-inline className={classes}>
         {content}
       </span>
-    )
-  }
-  return (
+  ) : (
     <div data-bbcode-view className={classes}>
       {content}
     </div>
   )
+  if (customRenderText) {
+    return <BBCodeTextRendererContext.Provider value={customRenderText}>{body}</BBCodeTextRendererContext.Provider>
+  }
+  return body
 }

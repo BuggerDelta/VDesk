@@ -47,6 +47,8 @@ export interface Question {
   stemImages: string[]
   options?: Option[]
   blankCount?: number
+  /** 填空题：题干中可用 {{1}}、{{2}}… 指定空的位置；不写则空统一排在题干下方 */
+  blankWidth?: number
   answer: string
   analysis?: string
   /** 题目默认分值；试卷可单独配置每题分值（Paper.questionSettings） */

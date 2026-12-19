@@ -13,9 +13,9 @@
 
 V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Chromium，离线可用）：
 
-    npm run dist:win      # 构建前端 + 生成 release/VDesk-Setup-0.3.7.exe
+    npm run dist:win      # 构建前端 + 生成 release/VDesk-Setup-0.3.8.exe
 
-- 安装：双击 `release/VDesk-Setup-0.3.7.exe`，可自选安装目录，自动创建桌面与开始菜单快捷方式（「V书桌 VDesk」）；卸载走「设置 → 应用」或安装目录里的 `Uninstall VDesk.exe`
+- 安装：双击 `release/VDesk-Setup-0.3.8.exe`，可自选安装目录，自动创建桌面与开始菜单快捷方式（「V书桌 VDesk」）；卸载走「设置 → 应用」或安装目录里的 `Uninstall VDesk.exe`
 - 免安装：构建目录（默认 `%TEMP%\vdesk-release\win-unpacked\`）里的 `VDesk.exe` 解压即用；构建脚本也会尝试把它复制到 `release/win-unpacked/`，若文件正被占用则跳过，可用安装包安装或用构建目录里的副本
 - 数据：桌面版与网页版一致，全部写入本机 IndexedDB；AI 功能需要联网调用模型，其它模块离线可用
 - 启动：窗口在进程拉起后立刻显示（暖色底 + 内联在 `index.html` 里的品牌启动页，不依赖 JS / CSS 加载），首屏渲染完成后再淡出；主题校正与回收站清理已移到首屏之后，不再阻塞界面（D23）
@@ -28,16 +28,17 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 手机端做了专门的响应式适配（< 768px 顶部栏 + 底部 6 个 tab、笔记本列表 / 详情二选一 + 编辑 / 预览标签页），同一套前端可用 Capacitor 打包为 Android APK：
 
     npm run icons:android # （可选）重新生成 Android 图标 / 启动图（需 Python + Pillow）
-    npm run apk:build     # 构建前端 + cap sync + Gradle 打包 → release/VDesk-0.3.7.apk
+    npm run apk:build     # 构建前端 + cap sync + Gradle 打包 → release/VDesk-0.3.8.apk
     npm run verify:apk    # 校验 APK 元数据、包内资源、签名与对齐
 
-- 安装：`release/VDesk-0.3.7.apk`（约 5.0 MB）传到手机点击安装（需允许「未知来源」），或 `adb install -r release/VDesk-0.3.7.apk`
+- 安装：`release/VDesk-0.3.8.apk`（约 5.2 MB）传到手机点击安装（需允许「未知来源」），或 `adb install -r release/VDesk-0.3.8.apk`
 - 图标与启动图：与桌面端一致（陶土橙圆角方块 + 白色 V）——D24 重新生成方形 / 圆形 / 自适应（Android 8+）启动器图标与各密度启动图；旧版是 Capacitor 默认青色机器人图标
 - 版本与内容（D26）：APK 重新打包为 `0.2.0`（`versionCode` 3），包含 D25 指针钟面与 D24 统一图标 / 启动图
 - 版本与内容（D28）：APK 重新打包为 `0.2.1`（`versionCode` 4），包含 D27 AI 读图 / 工具过程与 D28 化学式渲染；可直接覆盖安装旧版
 - 版本与内容（D29）：APK 重新打包为 `0.3.2`（`versionCode` 5），包含 0.3.2 三项更新（AI 思考强度 / 答题卡与图片作答 / 手机侧栏抽屉），可直接覆盖安装旧版
 - 版本与内容（D30）：APK 重新打包为 `0.3.3`（`versionCode` 6），包含 0.3.3 体验优化八项（答题卡不显示题干 / 思考强度改下拉框 / 现场命题可出非题目内容 / 导航工具只给回复链接 / 思考过程面板内部滚动 / 「+」添加上下文 / 多模型配置与对话内切换 / 工具调用不限次数），可直接覆盖安装旧版
 - 版本与内容（D31）：APK 重新打包为 `0.3.7`（`versionCode` 7），包含 0.3.7 题目与 AI 体系（大题合卷题号连续 / 题库入口与一键入库 / 题目配图 / AI 工具包与权限四档 / 模型与思考强度合并输入条 / AI 出大题 / 手机端去底栏改抽屉），可直接覆盖安装旧版
+- 版本与内容（D33）：APK 重新打包为 `0.3.8`（`versionCode` 8），包含时间管理首页（工作日 / 节假日可用时间、专注单项 / 多项并进、每周计划、还可以干、错题 / 试卷 / 笔记一键加入计划）、错题复习间隔当天→1/3/7/14/30 天、填空内联空与空宽、打印自动分页，以及 D32 读取降级补丁，可直接覆盖安装旧版
 - 环境：Android 5.1+（minSdk 22），targetSdk 34；数据存在 WebView 的 IndexedDB，与网页版一致；AI 功能需要联网
 - 构建依赖：JDK 17 + Android SDK（`platforms;android-34`、`build-tools;34.0.0`）；默认工具链路径为 `D:/android/jdk17`、`D:/android/sdk`，可用 `VDESK_JAVA_HOME` / `VDESK_ANDROID_HOME` / `VDESK_ANDROID_BUILD_DIR` 覆盖；构建在纯 ASCII 目录进行（中文路径会破坏 Gradle / aapt2）
 - 签名：当前为 Android Debug 证书（可直接安装、不适合上架）；正式发布把 release keystore 放到 `build/vdesk.keystore`（配合 `VDESK_KEYSTORE_PASSWORD` 等环境变量）后重跑 `npm run apk:build` 即自动打 signed release 包
@@ -65,17 +66,18 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 | 桌面欢迎语与今日计划 | ✅ D18 可用（桌面欢迎语与实时时钟，今日计划可直接创建 / 编辑 / 勾选完成 / 删除并撤销） |
 | 全界面去 AI 味 | ✅ D19 可用（任务式文案、中性空态与图标、助手单头像 / 过程折叠、清理 D8/D9 占位与失效入口） |
 | 欢迎语与 AI 判题 | ✅ D20 可用（Welcome back, VLearner! + 时段问候 + 实时时钟、输入条复原、主观题 / 作文题分型、结果页 AI 判题、全界面无衬线） |
-| Windows 安装包 | ✅ D21 可用（Electron 桌面壳 + NSIS 安装包 `release/VDesk-Setup-0.3.7.exe`，离线可用） |
-| 手机端与 Android 安装包 | ✅ D22 可用（<768px 顶部栏 + 底部 tab 导航、笔记本移动端列表 / 详情 + 编辑 / 预览标签页、APK `release/VDesk-0.3.7.apk`） |
+| Windows 安装包 | ✅ D21 可用（Electron 桌面壳 + NSIS 安装包 `release/VDesk-Setup-0.3.8.exe`，离线可用） |
+| 手机端与 Android 安装包 | ✅ D22 可用（<768px 顶部栏 + 底部 tab 导航、笔记本移动端列表 / 详情 + 编辑 / 预览标签页、APK `release/VDesk-0.3.8.apk`） |
 | 启动体验 | ✅ D23 可用（Electron 窗口立即显示 + 内联启动页，首屏后淡出；主题校正 / 回收站清理移到首屏之后；`verify:desktop` 记录启动耗时） |
-| 应用图标统一 | ✅ D24 可用（Android 启动器图标 / 启动图与桌面端统一为陶土橙 V，APK 升级到 `release/VDesk-0.3.7.apk`） |
+| 应用图标统一 | ✅ D24 可用（Android 启动器图标 / 启动图与桌面端统一为陶土橙 V，APK 升级到 `release/VDesk-0.3.8.apk`） |
 | 桌面钟面 | ✅ D25 可用（桌面右上角实时时钟改为带时 / 分 / 秒指针的 SVG 钟面，跟随三套主题） |
-| 打包与临时目录 | ✅ D26 可用（Windows 安装包与 APK 重打为 0.2.0，含 D24 图标 / D25 钟面；系统临时目录无效或安装到非 C 盘时自动修复 / 回退；D28 再打包为 0.2.1；D29 再打包为 0.3.2；D30 再打包为 0.3.3；D31 再打包为 0.3.7） |
+| 打包与临时目录 | ✅ D26 可用（Windows 安装包与 APK 重打为 0.2.0，含 D24 图标 / D25 钟面；系统临时目录无效或安装到非 C 盘时自动修复 / 回退；D28 再打包为 0.2.1；D29 再打包为 0.3.2；D30 再打包为 0.3.3；D31 再打包为 0.3.7；D33 再打包为 0.3.8） |
 | 化学式渲染 | ✅ D28 可用（新增 `[chem]` BBCode 标签：KaTeX + mhchem 渲染 H₂O / H⁺ / SO₄²⁻ 与化学方程式；命题提示词要求化学式用 `[chem]`；笔记工具条新增「化学式」按钮；安装包 / APK 重打为 0.2.1） |
 | AI 读图与工具过程 | ✅ D27 可用（`fs_read` 可把资料夹图片交给视觉模型，设置页新增「图片输入（视觉模型）」开关；工具卡实时显示阶段与流式输出，`question_generate` 命题过程可见） |
 | 0.3.2 三项更新 | ✅ D29 可用（AI 思考强度四档 + 「本次操作」面板与输入框同宽 / 答题卡模式 + 非选择题图片作答 + 中途退出三选一 / 手机端全部侧栏抽屉化）；安装包与 APK 已重打为 0.3.2 |
 | 0.3.3 体验优化 | ✅ D30 可用（答题卡模式不显示题干 / 思考强度四档改下拉框且默认 High / AI 现场命题可生成非题目内容 / 导航类工具只回复链接不跳转 / 思考过程面板内部滚动 / 「+」添加上下文 / 多模型配置与对话内切换 / 工具调用不限次数）；安装包与 APK 已重打为 0.3.3 |
 | 0.3.7 题目与 AI 体系 | ✅ D31 可用（大题合卷题号连续 / 题库入口与一键入库 / 题目配图全链路 / AI 工具包与权限四档 / 模型与思考强度合并输入条 / AI 出大题 / 手机端去底栏改抽屉）；安装包与 APK 已重打为 0.3.7。D32 补丁：`fs_read` 对所有模型都先尝试附带图片内容，接口因内容报错时自动降级为文件信息并提示用户 |
+| 0.3.8 时间管理与三补充功能 | ✅ D33 可用（首页替换为时间管理：现在学点啥 / 今日计划分组 / 当前推荐 / 可用时间拆分工作日节假日 / 每周计划 / 还可以干 / 撤销上一步；规划模式专注单项与多项并进；错题·试卷·笔记一键加入计划；错题复习间隔当天→1/3/7/14/30 天；填空内联空与空宽；打印超一页分页）；安装包与 APK 已重打为 0.3.8 |
 
 ### 资料夹（D2–D3 已完成）
 
@@ -238,7 +240,7 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 - 应用外壳：≥768px 保持左侧栏；<768px 改为「顶部栏（V 标识 + 当前页标题 + 搜索 + 设置）+ 底部 6 个 tab（桌面 / 资料夹 / 试卷袋 / 错题本 / 笔记本 / AI 助手）」，高度 48px、适配 `env(safe-area-inset-*)`、触摸目标不小于 40px，桌面端 DOM 与布局不变
 - 笔记本：手机上不再左右分栏——先看列表，点开进入全宽详情（左上角返回列表），详情内用「编辑 / 预览」标签页切换；桌面端仍保留可拖动的双栏 + 滚动同步
 - 各页面：桌面 / 资料夹 / 试卷袋 / 作答 / 结果 / 错题本 / AI 助手 / 设置均按 390×844 收紧间距、折行与单列布局，文档与内容区无横向溢出；安卓返回键 / 手势返回依赖 HashRouter 历史
-- APK：Capacitor 6 + Android Gradle（minSdk 22 / targetSdk 34），`npm run apk:build` 产出 `release/VDesk-0.3.7.apk`（约 5.0 MB，debug 签名可直接安装）；构建脚本把 android 工程复制到纯 ASCII 目录再编译，规避中文路径下 Gradle / aapt2 失败
+- APK：Capacitor 6 + Android Gradle（minSdk 22 / targetSdk 34），`npm run apk:build` 产出 `release/VDesk-0.3.8.apk`（约 5.2 MB，debug 签名可直接安装）；构建脚本把 android 工程复制到纯 ASCII 目录再编译，规避中文路径下 Gradle / aapt2 失败
 - 证据：`artifacts/verify-report-d22.json`（7 步 102 项：桌面 / 手机 / 横屏 / 平板四套视口）、`artifacts/verify-report-d22b.json`（11 步 74 项逐页手机验收，0 横向溢出）；`artifacts/verify-report-apk.json` 27 项（aapt2、包内资源、启动器图标、apksigner 验签、zipalign）
 
 ### 图标与启动图（D24 已完成）
@@ -355,6 +357,42 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 - 注意：`verify:d30` 内部用 `page.evaluate` 动态 import `src/**` 源码（如 `src/core/demo/index.ts`），只能在 dev 服务器（`npm run dev`）上运行；生产构建的可用性由 `verify:desktop`（file:// 加载 asar 内产物）与 `verify:apk` 覆盖
 - 验收：`npm run verify:d30`（新增 `scripts/verify-d30.mjs`，需在 dev 服务器上运行）覆盖上述八项 + 1440 桌面与 390×844 手机无回归；报告 `artifacts/verify-report-d30.json`（ok:true，八项 scope 全部覆盖），截图 `artifacts/d30-01…06-*.png`
 
+### 0.3.8 时间管理与三补充功能（D33 已完成）
+
+> 版本：源码与安装包均为 `0.3.8`（内部代号 D33）。Windows 安装包 `release/VDesk-Setup-0.3.8.exe`、Android APK `release/VDesk-0.3.8.apk`（`versionCode` 8）均已重新打包，含 D32 读取降级补丁，可直接覆盖安装旧版。
+
+#### 一、首页时间管理（替换旧的快捷功能区）
+
+- 首页顶部欢迎语改为「现在学点啥？」（`h1[data-desk-welcome]`），保留中文问候、日期与指针钟面，右上角提供「新建任务」「新建资料」「新建试卷」；AI 输入条与示例数据引导条保留
+- 「现在推荐」卡：当前最该做的一项任务、所属分区、重要程度、建议时间段、进度条、「做了 15 / 25 / 45 分钟」、完成、撤销上一步；今日概况四格（今日已投入 / 今日还可用 / 今日已完成 / 今日待办）并注明今天是工作日还是节假日、当前规划模式
+- 今日计划 `[data-plan-section]`：快速添加（普通 / 重要）→ 任务按「现在 / 今天优先」「可以完成」「可能做不完」「时间充裕 · 暂不安排」四组自动排序；每项显示重要程度（低 / 中 / 高 / 紧急）、关联来源（试卷 / 笔记 / 错题）、剩余分钟与建议时间段，支持 ＋15′、编辑、删除（确认框）；完成后移入今日已完成区，可撤销
+- 新建 / 编辑任务弹层：标题、备注、所属分区、重要程度、预估分钟、安排方式（按今天安排 / 时间充裕时自动后延，后者时间充裕且不紧急时不占当天计划）、安排日期、软截止、硬截止
+- 可用时间拆「工作日」「节假日」：每个分区分别设置工作日 / 节假日固定额度（默认学习区 120 / 180 分钟），支持给分区或公共池临时 +15′ / +30′ / +60′ / +120′、清空分区、离开并清空全部当前时间；可新建 / 编辑 / 删除分区（删除时可把任务移到未分配）；「今日还可用」取固定额度剩余与当前池（分区专属 + 公共）的较大值
+- 设置页新增「时间管理」：规划模式「专注单项（按重要程度逐项完成）」/「多项并进（按重要程度分配时间，权重 1 / 2 / 4 / 8）」；每周工作日 / 节假日点亮切换；自定义日期覆盖（优先级高于每周设置）
+- 「还可以干」面板：未加入计划的试卷、笔记，以及 3 天内到期（未掌握）的错题，一键加入今日计划；试卷详情 / 笔记页 / 错题本详情的标题栏也有「加入计划 / 已在计划中」按钮（`data-add-to-plan`，按来源去重）
+- 「每周计划区」：周一起 7 天列，列出每天安排的任务与剩余时长，支持上一周 / 下一周 / 回到本周；点任务打开编辑弹层改安排日期，每列可「+ 添加」
+- 数据：Dexie v3 新增 `studyZones / studyTasks / studyWindows / studyUsage / studyEvents / studyExceptions`（详见 docs/02-数据模型.md）；旧的今日计划自动迁移为任务；全部操作（加时 / 清空 / 离开 / 进度 / 完成）写入事件并可撤销上一步
+
+#### 二、错题复习间隔
+
+- 复习间隔改为「当天 → 1 → 3 → 7 → 14 → 30 天」（`REVIEW_INTERVALS = [1, 3, 7, 14, 30]`，新错题当天到期，之后按 1 / 3 / 7 / 14 / 30 天递增，封顶 30 天）
+- 错题详情显示复习信息（复习次数 / 上次复习 / 下次复习）
+
+#### 三、填空题内联空与空宽
+
+- 填空题干支持 `{{1}}`、`{{2}}`… 内联空位；编辑弹层提供「插入空」按钮与「空的大小（宽 px）」（40–480，默认 120）
+- 题目卡片预览、作答页、结果页、错题详情、打印页统一把占位符渲染为等宽下划线（作答页为输入框）；未嵌入题干的多余空仍在作答页下方逐行补足
+- AI 出题 / 建题工具同步支持题干占位符与 `blankWidth` 参数
+
+#### 四、打印试卷超一页自动分页
+
+- 打印页去掉应用外壳的高度与内部滚动限制（`@media print` 下还原 `html/body/#root` 及 `[data-app-shell]/[data-app-scroll]` 为可见溢出），题 / 大题 / 材料不再强制整块不拆，内容超一页时按 A4 自然分页（`@page` 页边距 16mm 14mm）
+- 实测 36 道解答题长卷导出 PDF 为 10 页、单题短卷为 1 页（`artifacts/d38-print-long.pdf`）
+
+#### 验收
+
+- 新增 `npm run verify:d38`（`scripts/verify-d38.mjs`，dev 服务器）：10 步 / 82 项全部通过，覆盖首页与时钟、今日计划增删改 / 完成 / 撤销、高级新建与时间充裕后延、每周计划、可用时间与分区、设置模式与工作日节假日 / 自定义日期、还可以干与三处一键加入计划、错题间隔、填空内联空与空宽、打印分页；报告 `artifacts/verify-report-d38.json`，截图 `artifacts/d38-01…12-*.png`
+
 ### 0.3.7 题目体系与 AI 体系（D31 已完成）
 
 > 版本：源码与安装包均为 `0.3.7`（内部代号 D31）。Windows 安装包 `release/VDesk-Setup-0.3.7.exe`、Android APK `release/VDesk-0.3.7.apk`（`versionCode` 7）均已重新打包，可直接覆盖安装旧版。本轮同时改造题目 / 题库（数据层 + UI）、AI 助手（工具包 + 权限四档 + 输入条）与手机端外壳。
@@ -457,9 +495,10 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 - `npm run verify:d29`：0.3.2 三项更新验收——AI 思考强度四档（`data-ai-thinking` / 持久化 / 请求体 `reasoning_effort`）→「本次操作」面板与输入卡同宽 → 答题卡模式 / 非选择题图片作答 / 退出三选一 → 390×844 手机五个侧栏抽屉 / 1440 桌面无回归；报告 `artifacts/verify-report-d29.json`（10 步 / 113 项）
 - `npm run verify:d30`：0.3.3 体验优化八项验收——答题卡模式不显示题干（逐题仍显示）→ 思考强度下拉框 `data-ai-thinking-select`（默认 High、持久化）→ `question_generate` 返回 `material` 非题目内容 → 导航类工具只在回复下方给链接（`data-ai-reply-link-to`）→ 思考过程面板内部滚动（`data-ai-process-scroll`）→ 「+」添加上下文（资料 / 试卷 / 错题 / 本机文件，`data-ai-composer-plus` / `data-ai-attachment-chip`）→ 多模型配置与对话内切换（`data-ai-models` / `data-ai-model-select` / `data-ai-model-vision` / `data-ai-model-temperature-hint`）→ 工具调用不限次数；报告 `artifacts/verify-report-d30.json`
 - `npm run verify:d32`：AI 读取降级验收——`fs_read` 在未开启视觉开关时也把图片附给模型（mock 收到 `image_url`、工具结果 `imageAttached: true` 且不含 base64）→ mock 对带图请求返回 HTTP 400 后自动降级（移除图片消息、重建工具结果 `imageAttached: false` + 降级 note、带「无法交给当前模型」说明重试）→ 最终回复明确提示用户 → 持久化 tool 消息与 toolResult 同步为降级结果 → 清理数据；报告 `artifacts/verify-report-d32.json`（5 步 / 21 项）
+- `npm run verify:d38`：0.3.8 验收——首页欢迎语与时钟 / 今日计划增删改·完成·撤销 / 高级新建（时间充裕后延）/ 每周计划翻周与改安排日期 / 可用时间与分区加时·清空·离开·增删改 / 设置规划模式·工作日节假日·自定义日期 / 还可以干与试卷·笔记·错题一键加入计划去重 / 错题复习间隔当天→1/3/7/14/30 天 / 填空内联空与空宽（预览·作答·打印）/ 打印分页（print 媒体样式与 PDF 页数）；报告 `artifacts/verify-report-d38.json`（10 步 / 82 项）
 - `npm run verify:apk`：APK 验收（aapt2 包名 / 版本 / minSdk / targetSdk / 应用名与图标密度、包内 assets/public、方形 / 圆形 / 自适应启动器图标、apksigner 验签、zipalign 4 字节对齐）
 - `npm run verify:d20`：桌面欢迎语 / 时段问候 / 日期 / 实时钟面与秒针走针 / 输入条复原 / 无衬线字体 → 助手空态标题 → 新题型（解答 / 主观 / 作文）与作文 [data-word-limit] 校验 → 作答区间距（作文 22 行、主观 7 行）→ 交卷后 AI 判题按钮与待判分 → mock 模型判分后得分与评语 → 打印页作文横线与标签 → 清理测试数据 + 控制台零错误
-- `npm run verify:desktop`：启动打包后的 `VDesk.exe`（默认取 `%TEMP%\vdesk-release\win-unpacked`，可用 `VDESK_EXE` 指定）→ 通过 CDP 断言 file:// 加载构建产物、窗口标题、启动页内联且在首屏后移除、启动耗时（进程启动 → 首屏 < 15s，报告 `meta.timings`）、桌面欢迎语 / 时段问候 / 实时钟面（表盘 + 三针）、侧边导航、今日计划新增与刷新持久化、设置页与 AI 助手路由、控制台零错误（`artifacts/verify-report-desktop.json`）；`VDESK_BROKEN_TEMP` 可模拟临时目录失效（`artifacts/verify-report-desktop-broken-temp.json`）
+- `npm run verify:desktop`：启动打包后的 `VDesk.exe`（默认取 `%TEMP%\vdesk-release\win-unpacked`，可用 `VDESK_EXE` 指定）→ 通过 CDP 断言 file:// 加载构建产物、窗口标题、启动页内联且在首屏后移除、启动耗时（进程启动 → 首屏 < 15s，报告 `meta.timings`）、桌面欢迎语「现在学点啥？」/ 时段问候 / 实时钟面（表盘 + 三针）、侧边导航、今日计划新增与刷新持久化（删除经确认弹层）、设置页与 AI 助手路由、控制台零错误（`artifacts/verify-report-desktop.json`）；`VDESK_BROKEN_TEMP` 可模拟临时目录失效（`artifacts/verify-report-desktop-broken-temp.json`）
 
 截图与 JSON 报告输出到 `artifacts/`（`verify-report*.json`）。
 

@@ -221,6 +221,34 @@ export function answerPreview(question: Question): string {
   return stripBBCode(answer)
 }
 
+/** 填空题：默认空宽（px） */
+export const DEFAULT_BLANK_WIDTH = 120
+/** 填空题：题干内联占位符 {{n}}（允许花括号内有空白） */
+export const BLANK_MARKER_RE = /\{\{\s*(\d+)\s*\}\}/g
+/** 从题干中解析占位符引用的空序号（1 起，去重前按出现顺序） */
+export function blankMarkerIndexes(stem: string | undefined | null): number[] {
+  const result: number[] = []
+  if (!stem) return result
+  const re = new RegExp(BLANK_MARKER_RE.source, 'g')
+  let match: RegExpExecArray | null
+  while ((match = re.exec(stem))) {
+    const index = Number(match[1])
+    if (Number.isInteger(index) && index >= 1 && index <= 100) result.push(index)
+  }
+  return result
+}
+/** 有效空数：题目 blankCount、题干占位符最大序号三者取大（至少 1） */
+export function effectiveBlankCount(question: Pick<Question, 'blankCount' | 'stem'>): number {
+  const maxMarker = blankMarkerIndexes(question.stem).reduce((max, index) => Math.max(max, index), 0)
+  return Math.max(1, question.blankCount ?? 1, maxMarker)
+}
+/** 归一化填空大小（宽度 px，40–480，默认 120） */
+export function clampBlankWidth(value: unknown): number {
+  const width = Number(value)
+  if (!Number.isFinite(width) || width <= 0) return DEFAULT_BLANK_WIDTH
+  return Math.round(Math.min(480, Math.max(40, width)))
+}
+
 export interface ChoiceScoring {
   /** 完全正确得分 */
   score: number
