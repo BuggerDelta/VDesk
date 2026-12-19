@@ -269,6 +269,7 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 - 打包结果（D29）：重新打包为 `0.3.2`——`release/VDesk-Setup-0.3.2.exe` 122,466,402 B（sha256 `8204dc570f9543ef67583e4ae4f30805ed3dc0f483477ab14c47d405aa541070`）、`release/VDesk-0.3.2.apk` 5,174,638 B（sha256 `c923a234566a3c8c66875ad4a291b073b3119a992d565c509057b1ff2ef456a6`，`versionName` 0.3.2 / `versionCode` 5），包含 0.3.2 三项更新（思考强度 / 答题卡与图片作答 / 手机抽屉）
 - 打包结果（D30）：重新打包为 `0.3.3`——`release/VDesk-Setup-0.3.3.exe` 122,475,176 B（sha256 `82e4671f44afb842fcc47abd0f3329cde20f545a635eaa236de83894c76961a7`）、`release/VDesk-0.3.3.apk` 5,192,546 B（sha256 `7a26f43c46d7702055816593b2007477c4f843d20208eb1bb61ee34c97f13225`，`versionName` 0.3.3 / `versionCode` 6），包含 0.3.3 八项体验优化（答题卡不显示题干 / 思考强度改下拉 / 现场命题可出非题目内容 / 导航工具只回链接 / 思考过程面板内滚 / 「+」上下文 / 多模型与对话内切换 / 工具调用不限次数）
 - 打包结果（D31）：重新打包为 `0.3.7`——`release/VDesk-Setup-0.3.7.exe` 122,487,093 B（sha256 `ff68f4a4c116309c99bfed6ed9fa72fd436a8e2a887659e1235e5475e1ed4c02`）、`release/VDesk-0.3.7.apk` 5,214,161 B（sha256 `9c9286894be8f341b1a78984e0fa4b0d55e67c8271f9b9862bed2c4ca1407997`，`versionName` 0.3.7 / `versionCode` 7），包含 0.3.7 题目与 AI 体系（大题连续题号 / 题库与一键入库 / 题目配图 / AI 工具包与权限四档 / 模型与思考强度合并输入条 / AI 出大题 / 手机去底栏改抽屉）；验收：`verify:desktop` 22 项、`verify:apk` 27 项全过
+- 打包结果（D33）：重新打包为 `0.3.8`——`release/VDesk-Setup-0.3.8.exe` 122,506,278 B（sha256 `896b1d71248b308542a05aa494295c7644d7316f1581b335f80901e510ae2ccc`）、`release/VDesk-0.3.8.apk` 5,243,429 B（sha256 `ee9d04964f6b3eb8c410b25f6617c90071b467c65252f54b91fba163c3cdbceb`，`versionName` 0.3.8 / `versionCode` 8），包含 0.3.8 时间管理首页与三项补充功能（错题间隔 / 填空内联空与空宽 / 打印自动分页）以及 D32 读取降级补丁；验收：`verify:desktop` 5 步 22 项、`verify:apk` 全部通过（详见上方 0.3.8 章节）
 - 安装与卸载（D28 复测）：静默安装到非 C 盘 `D:/vdesk-install-d28` 且系统 `%TEMP%` 指向不存在的 `D:/vdesk-temp-missing-install-d28` → 退出码 0、应用版本 0.2.1、桌面与开始菜单快捷方式创建、安装器自建临时目录；安装后正常 / 失效 TEMP 两种模式 `verify:desktop` 22 / 24 项全过；卸载 `/S` 退出码 0，快捷方式与安装目录全部清除
 - 证据：`artifacts/verify-report-desktop-installed.json`（安装到 `D:/vdesk-install-d26` 后正常启动 5 步 22 项）、`artifacts/verify-report-desktop-installed-broken-temp.json`（系统 TEMP 指向不存在目录仍启动 5 步 24 项，应用自建临时目录）、`artifacts/verify-report-desktop-broken-temp.json`、`artifacts/verify-report-apk.json`（27 项）；静默安装 / 卸载实测：`/S /D=D:\vdesk-install-d26` 退出码 0、桌面与开始菜单快捷方式创建、卸载后快捷方式与安装目录均清除
 
@@ -392,6 +393,7 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 #### 验收
 
 - 新增 `npm run verify:d38`（`scripts/verify-d38.mjs`，dev 服务器）：10 步 / 82 项全部通过，覆盖首页与时钟、今日计划增删改 / 完成 / 撤销、高级新建与时间充裕后延、每周计划、可用时间与分区、设置模式与工作日节假日 / 自定义日期、还可以干与三处一键加入计划、错题间隔、填空内联空与空宽、打印分页；报告 `artifacts/verify-report-d38.json`，截图 `artifacts/d38-01…12-*.png`
+- 回归：`verify:d37` 9 步 57 项、`verify:d32` 5 步 21 项、`verify:d30` 9 步 75 项、`verify:d27` 5 步 26 项全部通过（`verify:d37` / `verify:d30` 默认端口为 5174，本轮在 5173 上以 `VDESK_URL=http://127.0.0.1:5173` 运行）；`verify:desktop` 5 步 22 项全过（file:// + asar 生产构建，启动 → 首屏 1216ms、boot→painted 457ms）；`verify:apk` 全过（0.3.8 / versionCode 8）；Windows 安装包 `release/VDesk-Setup-0.3.8.exe`、Android APK `release/VDesk-0.3.8.apk` 已产出
 
 ### 0.3.7 题目体系与 AI 体系（D31 已完成）
 
