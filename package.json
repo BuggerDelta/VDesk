@@ -1,0 +1,143 @@
+{
+  "name": "vdesk",
+  "private": true,
+  "version": "0.3.7",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "fixtures": "node scripts/make-fixtures.mjs",
+    "screenshot": "node scripts/screenshot.mjs",
+    "verify:d2": "node scripts/verify-d2.mjs",
+    "verify:d2b": "node scripts/verify-d2b.mjs",
+    "verify:d3": "node scripts/verify-d3.mjs",
+    "verify:d4": "node scripts/verify-d4.mjs",
+    "verify:d4b": "node scripts/verify-d4b.mjs",
+    "verify:d5": "node scripts/verify-d5.mjs",
+    "verify:d5b": "node scripts/verify-d5b.mjs",
+    "verify:d6": "node scripts/verify-d6.mjs",
+    "verify:d6c": "node scripts/verify-d6c.mjs",
+    "verify:d7": "node scripts/verify-d7.mjs",
+    "verify:d7b": "node scripts/verify-d7b.mjs",
+    "verify:d7c": "node scripts/verify-d7c.mjs",
+    "verify:d7d": "node scripts/verify-d7d.mjs",
+    "verify:d7e": "node scripts/verify-d7e.mjs",
+    "verify:d7f": "node scripts/verify-d7f.mjs",
+    "verify:d8": "node scripts/verify-d8.mjs",
+    "verify:d9": "node scripts/verify-d9.mjs",
+    "verify:d10": "node scripts/verify-d10.mjs",
+    "verify:d11": "node scripts/verify-d11.mjs",
+    "verify:d11b": "node scripts/verify-d11b.mjs",
+    "verify:d13": "node scripts/verify-d13.mjs",
+    "verify:d14": "node scripts/verify-d14.mjs",
+    "verify:d15": "node scripts/verify-d15.mjs",
+    "verify:d16": "node scripts/verify-d16.mjs",
+    "verify:d17": "node scripts/verify-d17.mjs",
+    "verify:d18": "node scripts/verify-d18.mjs",
+    "verify:d19": "node scripts/verify-d19.mjs",
+    "verify:d20": "node scripts/verify-d20.mjs",
+    "verify:d22": "node scripts/verify-d22.mjs",
+    "verify:d22b": "node scripts/verify-d22b.mjs",
+    "verify:d25": "node scripts/verify-d25.mjs",
+    "verify:d27": "node scripts/verify-d27.mjs",
+    "verify:d28": "node scripts/verify-d28.mjs",
+    "verify:d29": "node scripts/verify-d29.mjs",
+    "verify:d30": "node scripts/verify-d30.mjs",
+    "verify:d37": "node scripts/verify-d37.mjs",
+    "verify:d32": "node scripts/verify-d32.mjs",
+    "desktop:dev": "npm run build && electron .",
+    "desktop:pack": "npm run build && electron-builder --dir",
+    "dist:win": "node scripts/dist-win.mjs",
+    "verify:desktop": "node scripts/verify-desktop.mjs",
+    "icons:android": "python scripts/make-android-icons.py",
+    "apk:build": "node scripts/build-apk.mjs",
+    "verify:apk": "node scripts/verify-apk.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.3",
+    "@capacitor/core": "^6.2.3",
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@tanstack/react-virtual": "^3.11.2",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.1.0",
+    "dexie": "^4.0.10",
+    "dexie-react-hooks": "^1.1.7",
+    "file-saver": "^2.0.5",
+    "jszip": "^3.10.1",
+    "katex": "^0.16.19",
+    "lucide-react": "^0.469.0",
+    "nanoid": "^5.0.9",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.1.1",
+    "zustand": "^5.0.3"
+  },
+  "build": {
+    "appId": "com.vdesk.app",
+    "productName": "V书桌 VDesk",
+    "copyright": "VDesk",
+    "asar": true,
+    "npmRebuild": false,
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "executableName": "VDesk",
+      "artifactName": "VDesk-Setup-${version}.${ext}",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "V书桌 VDesk",
+      "installerLanguages": [
+        "zh_CN"
+      ],
+      "language": "2052",
+      "deleteAppDataOnUninstall": false,
+      "include": "installer.nsh"
+    }
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.3",
+    "@rollup/rollup-win32-x64-msvc": "^4.68.0",
+    "@types/file-saver": "^2.0.7",
+    "@types/node": "^22.10.5",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "electron": "^45.3.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.65.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

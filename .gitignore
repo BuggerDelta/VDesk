@@ -1,0 +1,10 @@
+node_modules
+dist
+artifacts
+.DS_Store
+*.local
+.npm-cache
+.pnpm-store
+release/
+.cc-safety-net/
+*.log

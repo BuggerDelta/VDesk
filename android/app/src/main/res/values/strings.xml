@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">V书桌 VDesk</string>
+    <string name="title_activity_main">V书桌 VDesk</string>
+    <string name="package_name">com.vdesk.app</string>
+    <string name="custom_url_scheme">com.vdesk.app</string>
+</resources>
