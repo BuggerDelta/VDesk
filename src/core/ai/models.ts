@@ -27,6 +27,7 @@ export function createModelConfig(overrides: Partial<AiModelConfig> = {}): AiMod
     model,
     temperature: clampTemperature(overrides.temperature),
     vision: overrides.vision === true,
+    ...(overrides.builtinId?.trim() ? { builtinId: overrides.builtinId.trim() } : {}),
   }
 }
 
@@ -67,6 +68,7 @@ function normalizeModel(
     model: typeof row.model === 'string' ? row.model : fallback.model,
     temperature: row.temperature,
     vision: row.vision === true,
+    builtinId: typeof row.builtinId === 'string' ? row.builtinId : undefined,
   })
 }
 

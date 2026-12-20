@@ -13,6 +13,8 @@ import { WrongPage } from '@/modules/wrongbook/WrongPage'
 import { NotePage } from '@/modules/note/NotePage'
 import { AssistantPage } from '@/modules/assistant/AssistantPage'
 import { SettingsPage } from '@/modules/settings/SettingsPage'
+import { PlanPage } from '@/modules/plan/PlanPage'
+import { GoalsPage } from '@/modules/goals/GoalsPage'
 
 /** 仅开发环境：供 E2E 验证错误兜底页（生产构建会被 import.meta.env.DEV 摇树移除） */
 function CrashProbe(): never {
@@ -26,6 +28,8 @@ export const router = createHashRouter([
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <VDeskPage /> },
+      { path: 'plan', element: <PlanPage /> },
+      { path: 'goals', element: <GoalsPage /> },
       { path: 'resource', element: <ResourcePage /> },
       { path: 'paper', element: <PaperPage /> },
       { path: 'paper/:id', element: <PaperEditorPage /> },

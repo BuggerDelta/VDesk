@@ -18,7 +18,7 @@ import {
 } from '@/core/utils/questions'
 import { AddToBankButton } from '@/components/bank/AddToBankButton'
 import { StemImageList } from './StemImages'
-import { BlankLine, hasInlineBlanks, splitBlankMarkerText } from './examBlanks'
+import { hasInlineBlanks, readOnlyBlankNode, splitBlankMarkerText } from './examBlanks'
 
 export interface QuestionCardProps {
   item: PaperItem
@@ -139,7 +139,7 @@ function CardBody({ item }: { item: PaperItem }) {
           inlineBlanks ? (
             splitBlankMarkerText(preview).map((part, i) =>
               part.kind === 'blank' ? (
-                <BlankLine key={`b${i}`} width={question.blankWidth} />
+                readOnlyBlankNode(question, `b${i}`)
               ) : (
                 <Fragment key={`t${i}`}>{part.value}</Fragment>
               ),

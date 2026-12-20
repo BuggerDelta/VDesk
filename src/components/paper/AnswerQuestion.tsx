@@ -6,7 +6,7 @@ import type { PaperItem } from '@/core/papers'
 import {
   DEFAULT_ESSAY_WORDS,
   blankMarkerIndexes,
-  clampBlankWidth,
+  blankSizeOf,
   effectiveBlankCount,
   essayAnswerRows,
   questionTypeLabel,
@@ -22,6 +22,8 @@ const FILL_INPUT_CLASS =
   'h-9 w-full rounded-ctrl border border-line bg-paper px-2.5 text-[13px] text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:bg-surface focus-ring'
 const INLINE_FILL_INPUT_CLASS =
   'mx-1 inline-block h-8 rounded-ctrl border border-line bg-paper px-2 text-[13px] text-ink align-middle outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:bg-surface focus-ring'
+const MULTILINE_FILL_INPUT_CLASS =
+  'my-1 block w-full resize-y rounded-ctrl border border-line bg-paper px-2.5 py-1.5 text-[13px] leading-relaxed text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:bg-surface focus-ring'
 const SUBJECTIVE_TEXTAREA_CLASS =
   'w-full resize-y rounded-ctrl border border-line bg-paper px-3 py-2.5 text-[13px] leading-relaxed text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:bg-surface focus-ring'
 
@@ -69,7 +71,8 @@ export function AnswerQuestion({
   const extraBlanks = Array.from({ length: blankCount }, (_, position) => position).filter(
     (position) => !embeddedBlanks.has(position + 1),
   )
-  const blankWidthStyle = inlineBlankWidth(question.blankWidth)
+  const blankSize = blankSizeOf(question)
+  const blankWidthStyle = inlineBlankWidth(blankSize.width)
   /** 作文题字数要求与作答区行数（rows / minHeight 明显大于解答与主观题） */
   const essayWords = Math.max(50, Math.round(question.wordLimit ?? DEFAULT_ESSAY_WORDS))
   const essayRows = essayAnswerRows(question.wordLimit)
@@ -141,19 +144,33 @@ export function AnswerQuestion({
           <BBCodeView
             source={question.stem}
             className="break-words"
-            renderText={createBlankTextRenderer((blankIndex) => (
-              <input
-                key={`inline-blank-${blankIndex}`}
-                value={blanks[blankIndex - 1] ?? ''}
-                onChange={(event) => setBlank(blankIndex - 1, event.target.value)}
-                onBlur={onBlurSave}
-                data-inline-fill-blank={blankIndex}
-                aria-label={`第 ${index} 题 第 ${blankIndex} 空`}
-                placeholder={`空${blankIndex}`}
-                style={{ width: blankWidthStyle }}
-                className={INLINE_FILL_INPUT_CLASS}
-              />
-            ))}
+            renderText={createBlankTextRenderer((blankIndex) =>
+              blankSize.block ? (
+                <textarea
+                  key={`inline-blank-${blankIndex}`}
+                  value={blanks[blankIndex - 1] ?? ''}
+                  onChange={(event) => setBlank(blankIndex - 1, event.target.value)}
+                  onBlur={onBlurSave}
+                  data-inline-fill-blank={blankIndex}
+                  aria-label={`第 ${index} 题 第 ${blankIndex} 空`}
+                  placeholder={`第 ${blankIndex} 空答案`}
+                  rows={blankSize.lines}
+                  className={MULTILINE_FILL_INPUT_CLASS}
+                />
+              ) : (
+                <input
+                  key={`inline-blank-${blankIndex}`}
+                  value={blanks[blankIndex - 1] ?? ''}
+                  onChange={(event) => setBlank(blankIndex - 1, event.target.value)}
+                  onBlur={onBlurSave}
+                  data-inline-fill-blank={blankIndex}
+                  aria-label={`第 ${index} 题 第 ${blankIndex} 空`}
+                  placeholder={`空${blankIndex}`}
+                  style={{ width: blankWidthStyle }}
+                  className={INLINE_FILL_INPUT_CLASS}
+                />
+              ),
+            )}
           />
         ) : (
           <BBCodeView source={question.stem} className="break-words" />
@@ -273,16 +290,39 @@ export function AnswerQuestion({
         {question.type === 'fill' && (
           <div className={clsx('space-y-2', extraBlanks.length === 0 && 'hidden')}>
             {extraBlanks.map((position) => (
-              <label key={position} className="flex items-center gap-2">
-                <span className="w-14 shrink-0 text-[12px] text-muted">第 {position + 1} 空</span>
-                <input
-                  value={blanks[position] ?? ''}
-                  onChange={(event) => setBlank(position, event.target.value)}
-                  onBlur={onBlurSave}
-                  aria-label={`第 ${index} 题 第 ${position + 1} 空`}
-                  placeholder={`第 ${position + 1} 空答案`}
-                  className={FILL_INPUT_CLASS}
-                />
+              <label
+                key={position}
+                className={blankSize.block ? 'block' : 'flex items-center gap-2'}
+              >
+                <span
+                  className={
+                    blankSize.block
+                      ? 'block text-[12px] text-muted'
+                      : 'w-14 shrink-0 text-[12px] text-muted'
+                  }
+                >
+                  第 {position + 1} 空
+                </span>
+                {blankSize.block ? (
+                  <textarea
+                    value={blanks[position] ?? ''}
+                    onChange={(event) => setBlank(position, event.target.value)}
+                    onBlur={onBlurSave}
+                    rows={blankSize.lines}
+                    aria-label={`第 ${index} 题 第 ${position + 1} 空`}
+                    placeholder={`第 ${position + 1} 空答案`}
+                    className={MULTILINE_FILL_INPUT_CLASS}
+                  />
+                ) : (
+                  <input
+                    value={blanks[position] ?? ''}
+                    onChange={(event) => setBlank(position, event.target.value)}
+                    onBlur={onBlurSave}
+                    aria-label={`第 ${index} 题 第 ${position + 1} 空`}
+                    placeholder={`第 ${position + 1} 空答案`}
+                    className={FILL_INPUT_CLASS}
+                  />
+                )}
               </label>
             ))}
           </div>

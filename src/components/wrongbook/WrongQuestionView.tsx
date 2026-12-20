@@ -59,7 +59,7 @@ export function WrongQuestionView({ question, showAnswer = false, className }: W
         <BBCodeView
           source={question.stem}
           className="break-words text-[13px]"
-          renderText={question.type === 'fill' ? readOnlyBlankRenderer(question.stem, question.blankWidth) : undefined}
+      renderText={question.type === 'fill' ? readOnlyBlankRenderer(question.stem, question) : undefined}
         />
       ) : (
         <p className="text-[13px] text-muted">（题干为空）</p>

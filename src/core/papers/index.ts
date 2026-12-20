@@ -12,7 +12,10 @@ import type {
   VNode,
 } from '@/core/types'
 import {
+  blankPresetWidth,
+  blankShapeFromWidth,
   blankMarkerIndexes,
+  clampBlankLines,
   clampBlankWidth,
   defaultOptions,
   isChoiceType,
@@ -21,9 +24,11 @@ import {
   isSubjectiveType,
   isUnscoredType,
   judgeOptions,
+  normalizeBlankShape,
   normalizeAnswer,
   splitFillAnswer,
 } from '@/core/utils/questions'
+import type { BlankShape } from '@/core/types'
 
 export interface PaperDraft {
   title: string
@@ -42,6 +47,8 @@ export interface QuestionDraft {
   options?: { id: string; content: string }[]
   blankCount?: number
   blankWidth?: number
+  blankShape?: BlankShape
+  blankLines?: number
   answer: string
   analysis?: string
   /** 题目默认分值（新建时写入题目；编辑试卷时不覆盖共享题目的默认分） */
@@ -231,7 +238,12 @@ export function normalizeQuestionDraft(draft: QuestionDraft): QuestionDraft {
           blankMarkerIndexes(draft.stem).reduce((max, index) => Math.max(max, index), 0),
         )
       : undefined
-  const blankWidth = type === 'fill' ? clampBlankWidth(draft.blankWidth) : undefined
+  const blankShape: BlankShape | undefined =
+    type === 'fill'
+      ? normalizeBlankShape(draft.blankShape) ?? blankShapeFromWidth(draft.blankWidth)
+      : undefined
+  const blankWidth = blankShape ? blankPresetWidth(blankShape) : undefined
+  const blankLines = blankShape === 'lines' ? clampBlankLines(draft.blankLines) : undefined
   const subjective = isSubjectiveType(type)
 
   return {
@@ -242,6 +254,8 @@ export function normalizeQuestionDraft(draft: QuestionDraft): QuestionDraft {
     options,
     blankCount,
     blankWidth,
+    blankShape,
+    blankLines,
     answer,
     analysis: draft.analysis?.trim() || undefined,
     score: clampScore(draft.score),
@@ -724,6 +738,8 @@ export async function importQuestionSnapshot(
     options: snapshot.options,
     blankCount: snapshot.blankCount,
     blankWidth: snapshot.blankWidth,
+    blankShape: snapshot.blankShape,
+    blankLines: snapshot.blankLines,
     answer: snapshot.answer,
     analysis: snapshot.analysis,
     score: snapshot.score,

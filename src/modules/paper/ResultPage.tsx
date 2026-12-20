@@ -487,7 +487,7 @@ function ResultItem({ item, groupNumber }: { item: AttemptResultItem; groupNumbe
       <BBCodeView
         source={question.stem}
         className="mt-1.5 break-words text-[13px]"
-        renderText={question.type === 'fill' ? readOnlyBlankRenderer(question.stem, question.blankWidth) : undefined}
+          renderText={question.type === 'fill' ? readOnlyBlankRenderer(question.stem, question) : undefined}
       />
       <StemImageList
         blobIds={question.stemImages}

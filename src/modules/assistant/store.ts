@@ -234,9 +234,11 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
       // 归一化后 models / activeModelId 一定有值，旧版单模型字段会被镜像成第一项
       const ai = normalizeAiSettings(settings.ai)
       const apiKey = ai.apiKey.trim()
+      const activeModel = (ai.models ?? []).find((model) => model.id === ai.activeModelId) ?? (ai.models ?? [])[0]
+      const isLocal = !!activeModel?.builtinId
       set({
-        hasApiKey: !!apiKey,
-        demoMode: !apiKey || ai.demoMode,
+        hasApiKey: !!apiKey || isLocal,
+        demoMode: !isLocal && (!apiKey || ai.demoMode),
         modelName: ai.model || 'deepseek-chat',
         models: ai.models ?? [],
         activeModelId: ai.activeModelId ?? '',

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Loader2, Save, Trash2 } from 'lucide-react'
 import clsx from 'clsx'
-import type { Option, Question, QuestionType } from '@/core/types'
+import type { BlankShape, Option, Question, QuestionType } from '@/core/types'
 import {
   normalizeQuestionDraft,
   normalizeQuestionScoring,
@@ -13,11 +13,14 @@ import {
   type QuestionScoring,
 } from '@/core/papers'
 import {
-  DEFAULT_BLANK_WIDTH,
+  BLANK_SHAPE_OPTIONS,
+  DEFAULT_BLANK_LINES,
   DEFAULT_ESSAY_WORDS,
   QUESTION_TYPES,
   blankMarkerIndexes,
-  clampBlankWidth,
+  blankPresetWidth,
+  blankShapeOf,
+  clampBlankLines,
   defaultOptions,
   difficultyLabel,
   essayAnswerChars,
@@ -94,8 +97,10 @@ export function QuestionEditor({
   const [options, setOptions] = useState<Option[]>(() => defaultOptions(4))
   const [answers, setAnswers] = useState<Partial<Record<QuestionType, string>>>({})
   const [blankCount, setBlankCount] = useState(1)
-  /** 填空题每个空的宽度（px，40–480）；用文本状态避免输入过程被 clamp 打断 */
-  const [blankWidthText, setBlankWidthText] = useState(String(DEFAULT_BLANK_WIDTH))
+  /** 填空题空大小预设：短 / 默认 / 中 / 长 / 多行 */
+  const [blankShape, setBlankShape] = useState<BlankShape>('default')
+  /** 多行空的行数（1–10）；用文本状态避免输入过程被 clamp 打断 */
+  const [blankLinesText, setBlankLinesText] = useState(String(DEFAULT_BLANK_LINES))
   const [analysis, setAnalysis] = useState('')
   const [score, setScore] = useState(initialScoring?.score ?? DEFAULT_SCORE)
   const [partialScoreText, setPartialScoreText] = useState(
@@ -142,7 +147,8 @@ export function QuestionEditor({
     )
     setAnswers(initial ? { [baseType]: initial.answer } : {})
     setBlankCount(initial?.blankCount ?? 1)
-    setBlankWidthText(String(clampBlankWidth(initial?.blankWidth)))
+    setBlankShape(blankShapeOf(initial ?? {}))
+    setBlankLinesText(String(clampBlankLines(initial?.blankLines)))
     setAnalysis(initial?.analysis ?? '')
     setScore(scoringScore ?? initial?.score ?? DEFAULT_SCORE)
     setPartialScoreText(scoringPartial !== undefined ? String(scoringPartial) : '')
@@ -323,7 +329,12 @@ export function QuestionEditor({
       stemImages,
       options: hasOptions ? options : type === 'judge' ? judgeOptions() : undefined,
       blankCount: type === 'fill' ? effectiveBlankTotal : undefined,
-      blankWidth: type === 'fill' ? clampBlankWidth(Number(blankWidthText.trim()) || DEFAULT_BLANK_WIDTH) : undefined,
+      blankShape: type === 'fill' ? blankShape : undefined,
+      blankLines:
+        type === 'fill' && blankShape === 'lines'
+          ? clampBlankLines(Number(blankLinesText.trim()) || DEFAULT_BLANK_LINES)
+          : undefined,
+      blankWidth: type === 'fill' ? blankPresetWidth(blankShape) : undefined,
       answer: isGroupDraft ? '' : answer,
       analysis: isMaterial ? undefined : analysis,
       score: isMaterial || isGroupDraft ? 0 : score,
@@ -720,7 +731,7 @@ export function QuestionEditor({
 
                 {type === 'fill' && (
                   <>
-                    <div className="grid gap-3 sm:grid-cols-[120px_140px_1fr]">
+                    <div className="grid gap-3 sm:grid-cols-[110px_150px_1fr]">
                       <label className="block">
                         <span className="mb-1 block text-[11px] text-muted">填空数量</span>
                         <input
@@ -738,24 +749,53 @@ export function QuestionEditor({
                         />
                       </label>
                       <label className="block">
-                        <span className="mb-1 block text-[11px] text-muted">空的大小（宽 px）</span>
-                        <input
-                          type="number"
-                          min={40}
-                          max={480}
-                          step={10}
-                          value={blankWidthText}
+                        <span className="mb-1 block text-[11px] text-muted">
+                          空的大小
+                          {blankShape !== 'lines' && (
+                            <span className="ml-1 text-muted/70">（约 {blankPresetWidth(blankShape)} px）</span>
+                          )}
+                        </span>
+                        <select
+                          value={blankShape}
                           onChange={(event) => {
-                            setBlankWidthText(event.target.value)
+                            setBlankShape(event.target.value as BlankShape)
                             touch()
                           }}
-                          onBlur={() => setBlankWidthText(String(clampBlankWidth(Number(blankWidthText.trim()) || DEFAULT_BLANK_WIDTH)))}
-                          aria-label="空的大小（宽 px）"
-                          data-blank-width-input
+                          aria-label="空的大小"
+                          data-blank-shape-select
                           className={inputBase}
-                        />
+                        >
+                          {BLANK_SHAPE_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
                       </label>
-                      <label className="block">
+                      {blankShape === 'lines' && (
+                        <label className="block">
+                          <span className="mb-1 block text-[11px] text-muted">多行行数</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            value={blankLinesText}
+                            onChange={(event) => {
+                              setBlankLinesText(event.target.value)
+                              touch()
+                            }}
+                            onBlur={() =>
+                              setBlankLinesText(
+                                String(clampBlankLines(Number(blankLinesText.trim()) || DEFAULT_BLANK_LINES)),
+                              )
+                            }
+                            aria-label="多行行数"
+                            data-blank-lines-input
+                            className={inputBase}
+                          />
+                        </label>
+                      )}
+                      <label className={blankShape === 'lines' ? 'block sm:col-span-3' : 'block'}>
                         <span className="mb-1 block text-[11px] text-muted">填空题答案</span>
                         <textarea
                           aria-label="填空题答案"

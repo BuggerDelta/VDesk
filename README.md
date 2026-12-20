@@ -32,6 +32,7 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
     npm run verify:apk    # 校验 APK 元数据、包内资源、签名与对齐
 
 - 安装：`release/VDesk-0.3.8.apk`（约 5.2 MB）传到手机点击安装（需允许「未知来源」），或 `adb install -r release/VDesk-0.3.8.apk`
+- 注意：源码当前版本为 `0.3.9`（D34 首页 / 计划 / 目标等 + D40 内置小模型），按需求尚未重新打包；`release/` 中的 0.3.8 安装包与 APK 不含 0.3.9 的改动
 - 图标与启动图：与桌面端一致（陶土橙圆角方块 + 白色 V）——D24 重新生成方形 / 圆形 / 自适应（Android 8+）启动器图标与各密度启动图；旧版是 Capacitor 默认青色机器人图标
 - 版本与内容（D26）：APK 重新打包为 `0.2.0`（`versionCode` 3），包含 D25 指针钟面与 D24 统一图标 / 启动图
 - 版本与内容（D28）：APK 重新打包为 `0.2.1`（`versionCode` 4），包含 D27 AI 读图 / 工具过程与 D28 化学式渲染；可直接覆盖安装旧版
@@ -78,6 +79,8 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 | 0.3.3 体验优化 | ✅ D30 可用（答题卡模式不显示题干 / 思考强度四档改下拉框且默认 High / AI 现场命题可生成非题目内容 / 导航类工具只回复链接不跳转 / 思考过程面板内部滚动 / 「+」添加上下文 / 多模型配置与对话内切换 / 工具调用不限次数）；安装包与 APK 已重打为 0.3.3 |
 | 0.3.7 题目与 AI 体系 | ✅ D31 可用（大题合卷题号连续 / 题库入口与一键入库 / 题目配图全链路 / AI 工具包与权限四档 / 模型与思考强度合并输入条 / AI 出大题 / 手机端去底栏改抽屉）；安装包与 APK 已重打为 0.3.7。D32 补丁：`fs_read` 对所有模型都先尝试附带图片内容，接口因内容报错时自动降级为文件信息并提示用户 |
 | 0.3.8 时间管理与三补充功能 | ✅ D33 可用（首页替换为时间管理：现在学点啥 / 今日计划分组 / 当前推荐 / 可用时间拆分工作日节假日 / 每周计划 / 还可以干 / 撤销上一步；规划模式专注单项与多项并进；错题·试卷·笔记一键加入计划；错题复习间隔当天→1/3/7/14/30 天；填空内联空与空宽；打印超一页分页）；安装包与 APK 已重打为 0.3.8 |
+| 0.3.9 首页改版、计划与目标 | ✅ D34 可用（源码 0.3.9，未打包：首页 Welcome Back, VLearners! + 左大时钟 + 开干 / 5 分钟休息 / 离开会话 + 右侧钉选目标上限 3；新增 `/plan` 计划页与 `/goals` 目标页（实现时间 / 分类 / 进度 / 钉选 / 完成）；设置页分 6 页签；填空空宽改短 / 默认 / 中 / 长 / N 行预设；打印改为 JS 精确分页并加页眉「VDesk试卷」与页脚页码；手机首页无横向溢出） |
+| 0.3.9 内置小模型 | ✅ D40 可用（源码 0.3.9，未打包：「设置 → AI 模型」新增内置小模型区，4 个 ONNX 模型 Qwen3 0.6B / FunctionGemma 270M / LFM3 1.7B / MiniCPM5 1B；WebGPU（q4f16）与 WASM（q4）设备选择与自动回退、hf-mirror / huggingface 下载源、分文件进度与取消、本地缓存 / 卸载 / 删除 / 测试运行；AI 对话对内置模型走本地推理，不进入演示模式、不下发工具；verify:d40 桩测试 8 步 64 项通过，真实权重端到端未跑） |
 
 ### 资料夹（D2–D3 已完成）
 
@@ -358,6 +361,42 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 - 注意：`verify:d30` 内部用 `page.evaluate` 动态 import `src/**` 源码（如 `src/core/demo/index.ts`），只能在 dev 服务器（`npm run dev`）上运行；生产构建的可用性由 `verify:desktop`（file:// 加载 asar 内产物）与 `verify:apk` 覆盖
 - 验收：`npm run verify:d30`（新增 `scripts/verify-d30.mjs`，需在 dev 服务器上运行）覆盖上述八项 + 1440 桌面与 390×844 手机无回归；报告 `artifacts/verify-report-d30.json`（ok:true，八项 scope 全部覆盖），截图 `artifacts/d30-01…06-*.png`
 
+### 0.3.9 首页改版、计划与目标（D34）+ 内置小模型（D40 已完成源码与验收，未打包）
+
+> 版本：源码版本号为 `0.3.9`（内部代号 D34 + D40）。按需求本轮**未重新打包**，`release/` 中的 Windows 安装包与 Android APK 仍为 0.3.8；`android/app/build.gradle` / `scripts/build-apk.mjs` 的默认版本已升至 `0.3.9` / `versionCode 9`。
+
+#### 一、首页改版与开干 / 休息 / 离开会话
+
+- 首页标题改为「Welcome Back, VLearners!」（`h1[data-desk-welcome]`），左侧大号指针钟面，去掉一句话指挥 AI 输入条与右上角的新建按钮；主体为「现在推荐」开干卡（`data-study-start`）、今日概况、今日计划与「还可以干」
+- 会话计时：开干（`data-study-start`）→ 进行中显示计时（`data-study-session-timer`）与手动投入进度；休息 5 分钟（`data-study-break`，`data-study-break-timer`）；继续开干；离开（`data-study-leave`）结算已投入分钟并清空当前时间，Toast 可撤销
+- 右侧「我的目标」钉选区：只显示已钉选且未完成的目标，最多 3 个（`PINNED_GOAL_LIMIT = 3`）
+
+#### 二、计划页（/plan）与目标页（/goals）
+
+- 侧栏新增「计划」与「目标」入口；`/plan` 集中今日计划（`TodayPlanPanel`）、可用时间与分区、每周计划、时间管理设置（嵌入 `StudySettingsSection`）与任务弹层
+- `/goals` 目标管理（`src/modules/goals/GoalsPage.tsx` + `src/core/study/goals.ts`）：增删改、分类、进度、实现时间（`goalDeadlineText`）、钉选、完成；数据表 `studyGoals`（Dexie schema version 4）
+
+#### 三、设置页分页与填空 / 打印
+
+- 设置页分 6 页签（`data-settings-tab` / `data-settings-panel`）：`model`（AI 模型）/ `permission`（AI 权限）/ `study`（时间管理）/ `logs`（操作日志）/ `backup`（数据与备份）/ `appearance`（外观与偏好）
+- 填空空宽改为预设：短 / 默认 / 中 / 长 / N 行（`BLANK_PRESET_WIDTHS = { short: 60, default: 120, medium: 200, long: 320, lines: 120 }`，`blankLines` 1–10 默认 3；`data-blank-shape-select` / `data-blank-lines-input`），卡片、作答、错题与打印全链路统一
+- 打印页改为 JS 精确分页（`PrintPaperPage.tsx`：`measure + paginateBlocks`，每页内容预算 250mm），每页 `article.print-page[data-print-sheet-page]` 含页眉「VDesk试卷」+ 试卷标题、页脚「第 i 页 / 共 N 页」；去掉顶部试卷袋行
+- 手机端首页修复 Hero 卡片装饰光斑横向溢出，各页文档无横向滚动
+
+#### 四、内置小模型（D40）
+
+- 内置 4 个 ONNX 小模型（`src/core/local-models/catalog.ts`，`BUILTIN_MODELS`）：Qwen3 0.6B (Nano)（`onnx-community/Qwen3-0.6B-ONNX-OPT`，上下文 4096，推荐）、FunctionGemma 270M（`onnx-community/functiongemma-270m-it-ONNX`，2048）、LFM3 1.7B（`onnx-community/LFM3-1.7B-ONNX`，4096，提示 1GB 显存建议用 WASM）、MiniCPM5 1B（`skjortan/MiniCPM5-1B-ONNX`，4096）
+- 设备与量化：WebGPU 用 `q4f16`，WASM 用 `q4`；设备偏好 `auto` / `webgpu` / `wasm`（WebGPU 不可用或加载失败时回退 WASM 并提示），下载源 `mirror`（hf-mirror.com）/ `hf`（huggingface.co），偏好保存在 localStorage `vdesk.localModels.prefs.v1`
+- 模型文件缓存于独立 IndexedDB `vdesk-local-models`（store `files`），支持分文件下载进度 / 取消、已安装检测、模型加载 / 生成互斥、卸载与删除；运行时 `src/core/local-models/runtime.ts` 基于 `@huggingface/transformers`（onnxruntime-web），下载与推理全部本地完成（`env.allowRemoteModels=false` + 自定义缓存）
+- ONNX Runtime WASM 资源由 `scripts/copy-ort-wasm.mjs`（`predev` / `prebuild`）复制到 `public/ort`（asyncify 与 plain 两套）；Electron 通过自定义协议 `vdesk-ort://ort/` 提供本地 WASM；Vite 将 `@huggingface/transformers` / `onnxruntime-web` 拆为独立异步 chunk 并 `optimizeDeps.exclude`
+- 设置 → AI 模型页新增「内置小模型」区（`src/modules/settings/BuiltinModelsSection.tsx`，`data-builtin-models`）：硬件探测（内存 / 核心数 / WebGPU）、当前生效设备、存储占用、每个模型的定位与适配标注、两档量化体积、下载进度 / 取消 / 卸载 / 删除、设为当前、测试运行；已有模型配置卡片（`AiModelsSection`）支持 `builtinId` 只读并保留激活 / 删除 / 测试
+- AI 主线集成：`AiModelConfig.builtinId` 贯穿创建 / 规范化 / 激活；`callModel` 与 `testConnection` 对内置模型走本地分支（`localChatModel` / `pingLocalModel`，apiKey 用 `local` 占位），本地模型不进入演示模式、不下发工具（纯文本对话），支持流式输出与中止生成；Qwen3 / LFM3 / MiniCPM5 关闭 thinking（`enable_thinking: false`）
+
+#### 验收
+
+- `npm run verify:d39`：0.3.9 的 D34 部分（首页改版 / 计划页 / 目标页 / 设置分页 / 开干·休息·离开 / 填空预设 / 手机不溢出 / 打印页眉页脚分页）——见下方验收脚本列表；`npm run verify:d40`（`scripts/verify-d40.mjs`）：内置小模型 8 步 / 64 项全部通过，覆盖设置区与硬件探测、下载进度 / 取消 / 缓存复用、激活切换、WebGPU 回退 WASM、测试运行、本地对话流式 / 中止 / 复用已加载生成器；报告 `artifacts/verify-report-d40.json`，截图 `artifacts/d40-*.png`
+- 说明：verify:d40 为桩测试（拦截 transformers 运行时脚本与模型下载 URL，使用占位文件与假 pipeline），未执行真实权重下载与推理；已通过 hf-mirror.com 的模型文件树 API 核对 4 个仓库的文件清单与字节数，与 `catalog.ts` 一致。真实 ~400 MB 权重端到端下载 / 推理因网络较慢未在验收中执行
+
 ### 0.3.8 时间管理与三补充功能（D33 已完成）
 
 > 版本：源码与安装包均为 `0.3.8`（内部代号 D33）。Windows 安装包 `release/VDesk-Setup-0.3.8.exe`、Android APK `release/VDesk-0.3.8.apk`（`versionCode` 8）均已重新打包，含 D32 读取降级补丁，可直接覆盖安装旧版。
@@ -498,6 +537,8 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 - `npm run verify:d30`：0.3.3 体验优化八项验收——答题卡模式不显示题干（逐题仍显示）→ 思考强度下拉框 `data-ai-thinking-select`（默认 High、持久化）→ `question_generate` 返回 `material` 非题目内容 → 导航类工具只在回复下方给链接（`data-ai-reply-link-to`）→ 思考过程面板内部滚动（`data-ai-process-scroll`）→ 「+」添加上下文（资料 / 试卷 / 错题 / 本机文件，`data-ai-composer-plus` / `data-ai-attachment-chip`）→ 多模型配置与对话内切换（`data-ai-models` / `data-ai-model-select` / `data-ai-model-vision` / `data-ai-model-temperature-hint`）→ 工具调用不限次数；报告 `artifacts/verify-report-d30.json`
 - `npm run verify:d32`：AI 读取降级验收——`fs_read` 在未开启视觉开关时也把图片附给模型（mock 收到 `image_url`、工具结果 `imageAttached: true` 且不含 base64）→ mock 对带图请求返回 HTTP 400 后自动降级（移除图片消息、重建工具结果 `imageAttached: false` + 降级 note、带「无法交给当前模型」说明重试）→ 最终回复明确提示用户 → 持久化 tool 消息与 toolResult 同步为降级结果 → 清理数据；报告 `artifacts/verify-report-d32.json`（5 步 / 21 项）
 - `npm run verify:d38`：0.3.8 验收——首页欢迎语与时钟 / 今日计划增删改·完成·撤销 / 高级新建（时间充裕后延）/ 每周计划翻周与改安排日期 / 可用时间与分区加时·清空·离开·增删改 / 设置规划模式·工作日节假日·自定义日期 / 还可以干与试卷·笔记·错题一键加入计划去重 / 错题复习间隔当天→1/3/7/14/30 天 / 填空内联空与空宽（预览·作答·打印）/ 打印分页（print 媒体样式与 PDF 页数）；报告 `artifacts/verify-report-d38.json`（10 步 / 82 项）
+- `npm run verify:d39`：0.3.9 验收（dev 服务器）——首页 Welcome Back, VLearners! 与左大时钟 / 目标页增删改·钉选上限·完成 / 计划页（今日计划 / 时间 / 周计划 / 时间管理设置）/ 设置页 6 页签 / 开干→计时→休息→继续→离开结算与撤销 / 填空预设宽度（60 / 120 / 200 / 320px）与多行 / 打印页眉页脚·精确分页（短卷 1 页、长卷 N 页与 PDF 页数一致、print 媒体样式）/ 1440 与 390 手机视口无横向溢出；报告 `artifacts/verify-report-d39.json`（9 步 / 74 项）
+- `npm run verify:d40`：内置小模型验收（dev 服务器，桩测试）——内置模型区与硬件探测 / 下载进度·取消·缓存复用 / 设为当前并切换 / WebGPU 回退 WASM / 测试运行 / AI 对话本地流式回复与中止 / 复用已加载生成器；报告 `artifacts/verify-report-d40.json`（8 步 / 64 项）
 - `npm run verify:apk`：APK 验收（aapt2 包名 / 版本 / minSdk / targetSdk / 应用名与图标密度、包内 assets/public、方形 / 圆形 / 自适应启动器图标、apksigner 验签、zipalign 4 字节对齐）
 - `npm run verify:d20`：桌面欢迎语 / 时段问候 / 日期 / 实时钟面与秒针走针 / 输入条复原 / 无衬线字体 → 助手空态标题 → 新题型（解答 / 主观 / 作文）与作文 [data-word-limit] 校验 → 作答区间距（作文 22 行、主观 7 行）→ 交卷后 AI 判题按钮与待判分 → mock 模型判分后得分与评语 → 打印页作文横线与标签 → 清理测试数据 + 控制台零错误
 - `npm run verify:desktop`：启动打包后的 `VDesk.exe`（默认取 `%TEMP%\vdesk-release\win-unpacked`，可用 `VDESK_EXE` 指定）→ 通过 CDP 断言 file:// 加载构建产物、窗口标题、启动页内联且在首屏后移除、启动耗时（进程启动 → 首屏 < 15s，报告 `meta.timings`）、桌面欢迎语「现在学点啥？」/ 时段问候 / 实时钟面（表盘 + 三针）、侧边导航、今日计划新增与刷新持久化（删除经确认弹层）、设置页与 AI 助手路由、控制台零错误（`artifacts/verify-report-desktop.json`）；`VDESK_BROKEN_TEMP` 可模拟临时目录失效（`artifacts/verify-report-desktop-broken-temp.json`）

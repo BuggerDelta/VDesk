@@ -1,6 +1,44 @@
 // V书桌 VDesk 桌面壳：加载已构建的 dist/index.html（HashRouter，file:// 可直接运行）
-const { app, BrowserWindow, Menu, shell } = require('electron')
+const { app, BrowserWindow, Menu, protocol, shell } = require('electron')
 const path = require('node:path')
+const fs = require('node:fs')
+
+// 内置小模型（0.3.9）：file:// 页面无法直接 fetch 本地 wasm/mjs，用自定义协议从 dist/ort 提供
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'vdesk-ort', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+])
+
+function registerOrtProtocol() {
+  protocol.handle('vdesk-ort', async (request) => {
+    try {
+      const url = new URL(request.url)
+      const name = path.basename(decodeURIComponent(url.pathname || ''))
+      if (!/^[a-zA-Z0-9._-]+$/.test(name)) return new Response('Not found', { status: 404 })
+      const candidates = [
+        path.join(__dirname, '..', 'dist', 'ort', name),
+        path.join(__dirname, '..', 'public', 'ort', name),
+      ]
+      const found = candidates.find((file) => fs.existsSync(file))
+      if (!found) return new Response('Not found', { status: 404 })
+      const data = await fs.promises.readFile(found)
+      const type = name.endsWith('.mjs')
+        ? 'text/javascript'
+        : name.endsWith('.wasm')
+          ? 'application/wasm'
+          : 'application/octet-stream'
+      return new Response(data, {
+        status: 200,
+        headers: {
+          'Content-Type': type,
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-cache',
+        },
+      })
+    } catch {
+      return new Response('Bad request', { status: 400 })
+    }
+  })
+}
 
 function dbg(message) {
   if (!process.env.VDESK_DEBUG) return
@@ -156,6 +194,7 @@ if (!gotLock) {
   app.whenReady().then(() => {
     dbg('whenReady')
     app.setAppUserModelId('com.vdesk.app')
+    registerOrtProtocol()
     Menu.setApplicationMenu(buildMenu())
     createWindow()
     app.on('activate', () => {

@@ -113,6 +113,8 @@ export async function importPaperPayload(
       options: question.options,
       blankCount: question.blankCount,
       blankWidth: question.blankWidth,
+      blankShape: question.blankShape,
+      blankLines: question.blankLines,
       answer: question.answer ?? '',
       analysis: question.analysis,
       score: question.score ?? 5,

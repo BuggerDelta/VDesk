@@ -123,6 +123,8 @@ export const questionsRepo = {
       options: input.options,
       blankCount: input.blankCount,
       blankWidth: input.blankWidth,
+      blankShape: input.blankShape,
+      blankLines: input.blankLines,
       answer: input.answer ?? '',
       analysis: input.analysis,
       score: input.score ?? 5,

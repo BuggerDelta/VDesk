@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, FolderOpen, FileText, BookX, Menu, NotebookPen, MessageSquare, Search, Settings, Library, type LucideIcon,
+  LayoutDashboard, CalendarRange, Target, FolderOpen, FileText, BookX, Menu, NotebookPen, MessageSquare, Search, Settings, Library, type LucideIcon,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { SideDrawer } from '@/components/common/SideDrawer'
@@ -9,7 +9,7 @@ import { ToastHost } from '@/components/common/ToastHost'
 import { GlobalSearch } from '@/components/search/GlobalSearch'
 import { subscribeAssistant } from '@/core/ai'
 
-type MobileTab = 'desktop' | 'resource' | 'paper' | 'bank' | 'wrong' | 'note' | 'assistant'
+type MobileTab = 'desktop' | 'plan' | 'goals' | 'resource' | 'paper' | 'bank' | 'wrong' | 'note' | 'assistant'
 
 interface NavItem {
   to: string
@@ -23,6 +23,8 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: '/', label: '桌面', icon: LayoutDashboard, end: true, tab: 'desktop' },
+  { to: '/plan', label: '计划', icon: CalendarRange, tab: 'plan' },
+  { to: '/goals', label: '目标', icon: Target, tab: 'goals' },
   { to: '/resource', label: '资料夹', icon: FolderOpen, tab: 'resource' },
   { to: '/paper', label: '试卷袋', icon: FileText, tab: 'paper' },
   { to: '/bank', label: '题库', icon: Library, tab: 'bank' },
@@ -33,6 +35,8 @@ const NAV: NavItem[] = [
 
 /** 顶部栏当前页标题：按路由前缀匹配（含 /note/:id 这类子路由） */
 const ROUTE_TITLES: Array<[string, string]> = [
+  ['/plan', '计划'],
+  ['/goals', '目标'],
   ['/note', '笔记本'],
   ['/resource', '资料夹'],
   ['/paper', '试卷袋'],

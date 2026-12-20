@@ -3,12 +3,16 @@
 import type { AiModelConfig, AppSettings } from '@/core/types'
 import { activeModelOf, clampTemperature, DEFAULT_AI_BASE_URL, DEFAULT_AI_MODEL } from './models'
 import type { ModelCallOptions, ModelCallResult, ModelMessage, OpenAIToolDef } from './types'
+import { resolveBuiltinModel } from '@/core/local-models/catalog'
+import { localChatModel, LocalModelError, pingLocalModel } from '@/core/local-models/runtime'
 
 export interface AiConfig {
   baseUrl: string
   apiKey: string
   model: string
   temperature: number
+  /** 内置本地小模型 id；存在时请求走本机推理 */
+  builtinId?: string
 }
 
 export interface TestConnectionResult {
@@ -37,6 +41,7 @@ export function configFromModel(model: AiModelConfig): AiConfig {
     apiKey: (model.apiKey || '').trim(),
     model: (model.model || DEFAULT_AI_MODEL).trim() || DEFAULT_AI_MODEL,
     temperature: clampTemperature(model.temperature),
+    ...(model.builtinId?.trim() ? { builtinId: model.builtinId.trim() } : {}),
   }
 }
 
@@ -200,6 +205,21 @@ export async function callModel(
   tools: OpenAIToolDef[],
   options: ModelCallOptions = {},
 ): Promise<ModelCallResult> {
+  if (resolveBuiltinModel(config)) {
+    try {
+      return await localChatModel(
+        { builtinId: config.builtinId, baseUrl: config.baseUrl, temperature: config.temperature },
+        messages,
+        { onText: options.onText, signal: options.signal, maxTokens: options.maxTokens },
+      )
+    } catch (error) {
+      if (error instanceof LocalModelError) {
+        if (error.code === 'ABORTED') throw new DOMException('已取消生成', 'AbortError')
+        throw new AiError(error.message, error.code)
+      }
+      throw error
+    }
+  }
   if (!config.apiKey) {
     throw new AiError('尚未配置模型 API Key。请到「设置 → AI 模型」填写 BaseURL / API Key / 模型名。', 'NO_API_KEY')
   }
@@ -249,6 +269,11 @@ export async function callModel(
 
 /** 设置页「测试连接」：发送一条极短请求，返回延迟与错误原因。 */
 export async function testConnection(config: AiConfig, timeoutMs = 20000): Promise<TestConnectionResult> {
+  const local = resolveBuiltinModel(config)
+  if (local) {
+    if (!local.def) return { ok: false, message: '未找到内置模型：' + local.modelId + '，请到「设置 → AI 模型」重新选择内置小模型。' }
+    return pingLocalModel(local.modelId, Math.max(timeoutMs, 5000))
+  }
   if (!config.apiKey) return { ok: false, message: '未填写 API Key' }
   const started = Date.now()
   try {

@@ -13,6 +13,7 @@ import { demoReply } from './demo'
 import { activeModelOf, canReadImages } from './models'
 import { buildSystemPrompt } from './prompt'
 import { executeTool, getTool, openAITools } from './registry'
+import { resolveBuiltinModel } from '@/core/local-models/catalog'
 import { fail } from './executors/shared'
 import { isReadOnlyMode, normalizePermissionMode } from './permission'
 import type {
@@ -63,6 +64,10 @@ export interface AgentRunResult {
   toolCalls: ToolCallRecord[]
   aborted: boolean
 }
+
+/** 内置本地小模型的紧凑系统提示：小模型上下文有限，且不向其暴露工具 */
+const LOCAL_MODEL_SYSTEM_PROMPT =
+  '你是 VDesk 学习桌面的本地小模型助手。请用简洁、准确的中文回答用户，尽量控制在 200 字以内；需要分点时用短句。你运行在本机，不能调用工具、不能读写用户数据；如果用户要求整理资料、修改题目或操作桌面，请说明当前是本地小模型模式，可以切换到云端模型，或到「设置 → AI 模型」更换模型。不要编造不存在的文件、题目或链接。'
 
 function cloneRecord(record: ToolCallRecord): ToolCallRecord {
   return {
@@ -382,11 +387,13 @@ export async function runAgent(userText: string, options: AgentRunOptions): Prom
     options.permissionMode ?? settings.ai.permissionMode,
     options.confirmWrites ?? settings.ai.confirmWrites,
   )
-  // 未配置 Key 时进入演示模式（docs/03 §6.4）：本地规则引擎模拟模型，工具调用仍真实执行
-  const demoMode = !settings.ai.apiKey || settings.ai.demoMode
   const hooks = options.hooks ?? {}
   const chatId = options.chatId
   const config = configFromSettings(settings)
+  // 内置本地小模型：不走演示模式、不向模型暴露工具（小模型无法可靠调用工具），由本地推理生成回答
+  const isLocalModel = !!resolveBuiltinModel(config)
+  // 未配置 Key 时进入演示模式（docs/03 §6.4）：本地规则引擎模拟模型，工具调用仍真实执行
+  const demoMode = !isLocalModel && (!settings.ai.apiKey || settings.ai.demoMode)
   const canReadImages = canReadImagesFrom(settings)
   const attachments = options.attachments && options.attachments.length > 0 ? options.attachments : undefined
 
@@ -400,7 +407,7 @@ export async function runAgent(userText: string, options: AgentRunOptions): Prom
   // 消息时间戳单调递增：同毫秒内写入多条会让 sortBy('ts') 顺序不稳定
   let nextTs = history.reduce((max, message) => Math.max(max, message.ts + 1), Date.now())
   const takeTs = () => nextTs++
-  const systemPrompt = await buildSystemPrompt(settings)
+  const systemPrompt = isLocalModel ? LOCAL_MODEL_SYSTEM_PROMPT : await buildSystemPrompt(settings)
   const modelMessages: ModelMessage[] = [{ role: 'system', content: systemPrompt }, ...toModelMessages(history)]
   const allCalls: ToolCallRecord[] = []
   let streamed = ''
@@ -481,10 +488,12 @@ export async function runAgent(userText: string, options: AgentRunOptions): Prom
         }
         result = { content: reply.content, toolCalls: reply.toolCalls, reasoning: reply.reasoning }
       } else {
-        const tools = openAITools({
-          disabledPacks: settings.ai.disabledPacks,
-          permissionMode,
-        })
+        const tools = isLocalModel
+          ? []
+          : openAITools({
+              disabledPacks: settings.ai.disabledPacks,
+              permissionMode,
+            })
         const callOptions = {
           signal: options.signal,
           reasoningEffort: options.reasoningEffort,
@@ -499,6 +508,7 @@ export async function runAgent(userText: string, options: AgentRunOptions): Prom
             hooks.onStatus?.(null)
             hooks.onReasoning?.(delta)
           },
+          ...(isLocalModel ? { maxTokens: 384 } : {}),
         }
         try {
           result = await callModel(config, modelMessages, tools, callOptions)

@@ -218,3 +218,49 @@ export interface ValidationResult {
   ok: boolean;
   errors: Record<string, string>;
 }
+
+/** 目标的分类。 */
+export type StudyGoalCategory = 'study' | 'exam' | 'habit' | 'skill' | 'other';
+
+export const GOAL_CATEGORY_LABEL: Record<StudyGoalCategory, string> = {
+  study: '学习',
+  exam: '考试',
+  habit: '习惯',
+  skill: '技能',
+  other: '其他',
+};
+
+export const GOAL_CATEGORY_ORDER: StudyGoalCategory[] = ['study', 'exam', 'habit', 'skill', 'other'];
+
+/** 目标：可配置实现时间、进度，并可钉选到首页右上角（有上限）。 */
+export interface StudyGoal {
+  id: string;
+  title: string;
+  description: string;
+  category: StudyGoalCategory;
+  /** 目标完成日期 YYYY-MM-DD；null 表示长期目标。 */
+  targetDate: string | null;
+  /** 进度 0–100。 */
+  progress: number;
+  status: 'active' | 'done' | 'archived';
+  pinned: boolean;
+  pinnedAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+  doneAt: number | null;
+}
+
+/** 一次「开干 / 休息 / 离开」学习会话（持久化在 kv 'study.session'）。 */
+export interface StudySession {
+  taskId: string;
+  title: string;
+  phase: 'working' | 'break';
+  /** 已结算轮次之外、尚未记账的累计毫秒（不足 1 分钟的部分跨休息保留）。 */
+  workMs: number;
+  /** 当前连续工作段的开始时间；休息中为 null。 */
+  segmentStartedAt: number | null;
+  startedAt: number;
+  /** 休息结束时间（phase === 'break' 时有效）。 */
+  breakEndsAt: number | null;
+  updatedAt: number;
+}

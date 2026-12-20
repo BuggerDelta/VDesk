@@ -16,7 +16,7 @@ function parseTime(time: string): [number, number, number] {
 export interface AnalogClockProps {
   /** 当前时间，格式 HH:MM:SS（由桌面每秒刷新） */
   time: string
-  /** 表盘直径（px） */
+  /** 表盘直径（px）；也可由 className 里的 CSS 变量 --clock-size 覆盖（如首页 .desk-clock-lg） */
   size?: number
   className?: string
 }
@@ -31,11 +31,11 @@ export function AnalogClock({ time, size = 40, className = '' }: AnalogClockProp
   return (
     <span
       className={'relative inline-flex shrink-0 items-center justify-center ' + className}
-      style={{ width: size, height: size }}
+      style={{ width: 'var(--clock-size, ' + size + 'px)', height: 'var(--clock-size, ' + size + 'px)' }}
     >
       <svg
-        width={size}
-        height={size}
+        width="100%"
+        height="100%"
         viewBox="0 0 100 100"
         aria-hidden="true"
         focusable="false"

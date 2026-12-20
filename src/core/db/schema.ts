@@ -4,7 +4,7 @@ import type {
   ChatSession, ChatMessage, OpLog, BankItem,
 } from '@/core/types'
 import type {
-  StudyZone, StudyTask, StudyTimeWindow, StudyDayUsage, StudyEvent, StudyRecurrenceException,
+  StudyZone, StudyTask, StudyTimeWindow, StudyDayUsage, StudyEvent, StudyRecurrenceException, StudyGoal,
 } from '@/core/study/types'
 
 export interface BlobRow {
@@ -41,6 +41,7 @@ export class VDeskDatabase extends Dexie {
   studyUsage!: Table<StudyDayUsage, string>
   studyEvents!: Table<StudyEvent, string>
   studyExceptions!: Table<StudyRecurrenceException, [string, string]>
+  studyGoals!: Table<StudyGoal, string>
 
   constructor() {
     super('vdesk')
@@ -71,6 +72,10 @@ export class VDeskDatabase extends Dexie {
       studyUsage: 'dayKey',
       studyEvents: 'id, taskId, dayKey, at',
       studyExceptions: '[seriesId+dayKey], seriesId',
+    })
+    // v4（0.3.9）：目标（可钉选到首页右上角）
+    this.version(4).stores({
+      studyGoals: 'id, status, category, targetDate',
     })
   }
 }

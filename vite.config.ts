@@ -7,7 +7,16 @@ export default defineConfig(({ command }) => ({
   base: command === 'build' ? './' : '/',
   plugins: [react()],
   resolve: {
-    alias: { '@': path.resolve(__dirname, 'src') },
+    alias: {
+      '@': path.resolve(__dirname, 'src'),
+      // 使用官方预打包的浏览器单文件构建（约 590KB，已内联 ORT）：未压缩的 transformers.web.js 超过 1MB，
+      // 会触发下方注释中的 esbuild 临时文件删除失败；单文件构建同时免去额外拆分 onnxruntime 依赖。
+      '@huggingface/transformers': path.resolve(__dirname, 'node_modules/@huggingface/transformers/dist/transformers.min.js'),
+    },
+  },
+  optimizeDeps: {
+    // 内置小模型推理引擎体积大且依赖 WASM/Worker 资源，不参与 dev 预构建；运行时按需动态 import
+    exclude: ['@huggingface/transformers'],
   },
   build: {
     // 打包成单个大 chunk 时，esbuild 处理 >1MB 输入会把内容写入临时文件再由子进程删除，
@@ -34,6 +43,9 @@ export default defineConfig(({ command }) => ({
           if (id.includes('node_modules/@dnd-kit/')) return 'dnd-kit';
           if (id.includes('node_modules/lucide-react/')) return 'icons';
           if (id.includes('node_modules/jszip/') || id.includes('node_modules/file-saver/')) return 'export-vendor';
+          // 内置小模型推理引擎：仅由 settings 页 / 本地对话按需动态加载，独立成异步 chunk，避免拖慢首屏
+          if (id.includes('node_modules/@huggingface/transformers/')) return 'local-transformers';
+          if (id.includes('node_modules/onnxruntime-web/') || id.includes('node_modules/@huggingface/jinja/') || id.includes('node_modules/@huggingface/tokenizers/')) return 'local-onnxruntime';
           return 'vendor';
         },
       },

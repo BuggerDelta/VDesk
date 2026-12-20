@@ -18,8 +18,14 @@ import {
   normalizeAiSettings,
 } from '@/core/ai/models'
 import { settingsRepo } from '@/core/db/repos'
+import { getBuiltinModel } from '@/core/local-models/catalog'
 import { toast } from '@/core/store/toast'
 import type { AiModelConfig } from '@/core/types'
+
+/** 通知同页其它区块（内置小模型列表）在模型配置变化后刷新 */
+function notifyAiSettingsChanged() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('vdesk:ai-settings-changed'))
+}
 
 const INPUT_CLASS =
   'h-10 w-full rounded-ctrl border border-line bg-paper px-3 text-sm text-ink outline-none transition focus:border-accent/60 focus-ring'
@@ -32,6 +38,7 @@ interface ModelFormState {
   model: string
   temperature: string
   vision: boolean
+  builtinId?: string
 }
 
 function formFromModel(model: AiModelConfig): ModelFormState {
@@ -42,6 +49,7 @@ function formFromModel(model: AiModelConfig): ModelFormState {
     model: model.model,
     temperature: String(model.temperature),
     vision: model.vision === true,
+    ...(model.builtinId ? { builtinId: model.builtinId } : {}),
   }
 }
 
@@ -54,7 +62,8 @@ function modelFromForm(id: string, form: ModelFormState): AiModelConfig {
     apiKey: form.apiKey,
     model: form.model,
     temperature: clampTemperature(form.temperature),
-    vision: form.vision,
+    vision: form.builtinId ? false : form.vision,
+    ...(form.builtinId ? { builtinId: form.builtinId } : {}),
   })
 }
 
@@ -122,6 +131,22 @@ export function AiModelsSection({ onSaved }: AiModelsSectionProps) {
     const ai = normalizeAiSettings(saved.ai)
     setModels(ai.models ?? [])
     setActiveModelId(ai.activeModelId ?? '')
+    notifyAiSettingsChanged()
+  }, [])
+
+  // 内置小模型卡片改变当前模型后，刷新这里的列表与当前标记（保留正在编辑的表单草稿）
+  useEffect(() => {
+    const handler = () => {
+      void settingsRepo.get().then((settings) => {
+        const ai = normalizeAiSettings(settings.ai)
+        const list = ai.models ?? []
+        if (list.length === 0) return
+        setModels(list)
+        setActiveModelId(ai.activeModelId ?? list[0]!.id)
+      }).catch(() => {})
+    }
+    window.addEventListener('vdesk:ai-settings-changed', handler)
+    return () => window.removeEventListener('vdesk:ai-settings-changed', handler)
   }, [])
 
   function update<K extends keyof ModelFormState>(key: K, value: ModelFormState[K]) {
@@ -259,6 +284,7 @@ export function AiModelsSection({ onSaved }: AiModelsSectionProps) {
       setActiveModelId(savedActiveId)
       setDemoMode(saved.ai.demoMode !== false)
       setForm(formFromModel(savedEditing))
+      notifyAiSettingsChanged()
       toast.success('设置已保存')
       onSaved?.()
     } catch (error) {
@@ -309,6 +335,7 @@ export function AiModelsSection({ onSaved }: AiModelsSectionProps) {
                 const editing = model.id === editingId
                 const label = modelLabel(model)
                 const test = modelTests[model.id]
+                const builtinDef = model.builtinId ? getBuiltinModel(model.builtinId) : undefined
                 return (
                   <li
                     key={model.id}
@@ -334,12 +361,22 @@ export function AiModelsSection({ onSaved }: AiModelsSectionProps) {
                               当前
                             </span>
                           )}
+                          {builtinDef && (
+                            <span
+                              data-ai-model-local="true"
+                              className="shrink-0 rounded bg-paper px-1.5 py-0.5 text-[10px] text-muted"
+                            >
+                              本地推理
+                            </span>
+                          )}
                           {editing && (
                             <span className="shrink-0 rounded bg-paper px-1.5 py-0.5 text-[10px] text-muted">编辑中</span>
                           )}
                         </p>
                         <p className="mt-0.5 break-all text-[11px] leading-relaxed text-muted">
-                          {model.model} · {model.baseUrl}
+                          {builtinDef
+                            ? builtinDef.name + ' · ' + builtinDef.params + ' · 本地推理 · 无需 API Key'
+                            : model.model + ' · ' + model.baseUrl}
                           {model.vision ? ' · 图片输入' : ''}
                         </p>
                       </div>
@@ -423,6 +460,16 @@ export function AiModelsSection({ onSaved }: AiModelsSectionProps) {
                   {editingId === activeModelId ? '（当前模型，保存后立即生效）' : '（非当前模型，可先「设为当前」）'}
                 </p>
 
+                {form.builtinId && getBuiltinModel(form.builtinId) ? (
+                  <div
+                    data-ai-model-local-note
+                    className="mb-3 rounded-ctrl border border-line bg-paper px-3 py-2 text-xs leading-relaxed text-muted"
+                  >
+                    内置本地小模型：由本机推理运行，无需 API Key，也不支持图片输入与工具调用。
+                    模型文件、运行设备（WebGPU / WASM 兼容）与下载进度请在下方「内置小模型」区管理。
+                  </div>
+                ) : null}
+
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <label className="block">
@@ -437,6 +484,7 @@ export function AiModelsSection({ onSaved }: AiModelsSectionProps) {
                         className={INPUT_CLASS}
                       />
                     </label>
+                    {!form.builtinId && (
                     <label className="block">
                       <span className="mb-1.5 block text-xs text-muted">模型名</span>
                       <input
@@ -449,8 +497,11 @@ export function AiModelsSection({ onSaved }: AiModelsSectionProps) {
                         className={INPUT_CLASS}
                       />
                     </label>
+                    )}
                   </div>
 
+                  {!form.builtinId && (
+                  <> 
                   <label className="block">
                     <span className="mb-1.5 block text-xs text-muted">BaseURL</span>
                     <input
@@ -488,6 +539,8 @@ export function AiModelsSection({ onSaved }: AiModelsSectionProps) {
                       </button>
                     </div>
                   </label>
+                  </>
+                  )}
 
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div>
@@ -509,6 +562,7 @@ export function AiModelsSection({ onSaved }: AiModelsSectionProps) {
                         温度：控制回答的随机性，0 更稳定严谨，1 更发散有创意；学习场景建议 0.2–0.5。
                       </p>
                     </div>
+                    {!form.builtinId && (
                     <div className="flex items-start justify-between gap-3 rounded-ctrl border border-line bg-paper px-3 py-2">
                       <span className="text-xs leading-relaxed text-muted">
                         <span className="font-medium text-ink">图片输入（视觉模型）</span>
@@ -542,9 +596,11 @@ export function AiModelsSection({ onSaved }: AiModelsSectionProps) {
                         </span>
                       </button>
                     </div>
+                    )}
                   </div>
                 </div>
 
+                {!form.builtinId && (
                 <label className="mt-3 flex items-start gap-2 rounded-ctrl border border-line bg-paper px-3 py-2">
                   <input
                     type="checkbox"
@@ -559,6 +615,7 @@ export function AiModelsSection({ onSaved }: AiModelsSectionProps) {
                     ：用本地规则引擎模拟模型回复（无需 API Key），工具调用会真实执行；填入 Key 并关闭后使用真实模型。
                   </span>
                 </label>
+                )}
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <button

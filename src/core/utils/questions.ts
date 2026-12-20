@@ -249,6 +249,76 @@ export function clampBlankWidth(value: unknown): number {
   return Math.round(Math.min(480, Math.max(40, width)))
 }
 
+export type BlankShape = 'short' | 'default' | 'medium' | 'long' | 'lines'
+
+/** 空大小预设对应的宽度（px）；多行预设不使用宽度，统一按默认值保存以兼容旧数据 */
+export const BLANK_PRESET_WIDTHS: Record<BlankShape, number> = {
+  short: 60,
+  default: 120,
+  medium: 200,
+  long: 320,
+  lines: 120,
+}
+
+/** 空大小预设选项（编辑器下拉用） */
+export const BLANK_SHAPE_OPTIONS: { value: BlankShape; label: string }[] = [
+  { value: 'short', label: '短' },
+  { value: 'default', label: '默认' },
+  { value: 'medium', label: '中' },
+  { value: 'long', label: '长' },
+  { value: 'lines', label: '多行（n 行）' },
+]
+
+export const DEFAULT_BLANK_SHAPE: BlankShape = 'default'
+export const DEFAULT_BLANK_LINES = 3
+
+export function normalizeBlankShape(value: unknown): BlankShape | undefined {
+  return value === 'short' || value === 'default' || value === 'medium' || value === 'long' || value === 'lines'
+    ? value
+    : undefined
+}
+
+/** 归一化多行空的行数（1–10，默认 3） */
+export function clampBlankLines(value: unknown): number {
+  const lines = Number(value)
+  if (!Number.isFinite(lines) || lines <= 0) return DEFAULT_BLANK_LINES
+  return Math.round(Math.min(10, Math.max(1, lines)))
+}
+
+/** 从旧题的 blankWidth 推断预设（没有 blankShape 时兜底） */
+export function blankShapeFromWidth(width: unknown): BlankShape {
+  const w = clampBlankWidth(width)
+  if (w <= 80) return 'short'
+  if (w <= 140) return 'default'
+  if (w <= 260) return 'medium'
+  return 'long'
+}
+
+/** 题目使用的空大小预设（优先显式 blankShape，其次按 blankWidth 推断） */
+export function blankShapeOf(question: { blankShape?: unknown; blankWidth?: unknown }): BlankShape {
+  return normalizeBlankShape(question.blankShape) ?? blankShapeFromWidth(question.blankWidth)
+}
+
+/** 预设宽度（px）；lines 返回默认宽度，渲染时不使用 */
+export function blankPresetWidth(shape: BlankShape): number {
+  return BLANK_PRESET_WIDTHS[shape] ?? DEFAULT_BLANK_WIDTH
+}
+
+/** 题目空大小完整信息 */
+export function blankSizeOf(question: {
+  blankShape?: unknown
+  blankWidth?: unknown
+  blankLines?: unknown
+}): { shape: BlankShape; width: number; lines: number; block: boolean } {
+  const shape = blankShapeOf(question)
+  return {
+    shape,
+    width: blankPresetWidth(shape),
+    lines: clampBlankLines(question.blankLines),
+    block: shape === 'lines',
+  }
+}
+
 export interface ChoiceScoring {
   /** 完全正确得分 */
   score: number

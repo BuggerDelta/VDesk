@@ -13,6 +13,10 @@ export const START_TIME_OPTIONS = [15, 30, 60, 120];
 export const PROGRESS_OPTIONS = [10, 15, 25, 30, 45, 60];
 
 export const DEFAULT_ZONE_ID = 'zone-study';
+/** 首页右上角最多钉选的目标数量。 */
+export const PINNED_GOAL_LIMIT = 3;
+/** 一次「休息一下」的默认时长（分钟）。 */
+export const BREAK_MINUTES = 5;
 
 export function createDefaultZones(now: number): StudyZone[] {
   return [

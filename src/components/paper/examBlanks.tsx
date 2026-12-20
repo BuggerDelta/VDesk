@@ -1,6 +1,12 @@
 // 填空题内联空：把题干里的 {{1}}、{{2}}… 占位符渲染为作答输入框（作答）或下划线（打印 / 只读展示）
 import { Fragment, type ReactNode } from 'react'
-import { BLANK_MARKER_RE, blankMarkerIndexes, clampBlankWidth } from '@/core/utils/questions'
+import {
+  BLANK_MARKER_RE,
+  blankMarkerIndexes,
+  blankSizeOf,
+  clampBlankLines,
+  clampBlankWidth,
+} from '@/core/utils/questions'
 
 export interface BlankSegment {
   kind: 'text' | 'blank'
@@ -82,10 +88,48 @@ export function BlankLine({ width }: { width?: number }) {
   )
 }
 
+/** 只读 / 打印用多行空：n 行完整横线 */
+export function BlankLines({ lines }: { lines?: number }) {
+  const count = clampBlankLines(lines)
+  return (
+    <span data-fill-blank-lines className="my-1 inline-block w-full align-top">
+      {Array.from({ length: count }, (_, index) => (
+        <span
+          key={index}
+          data-fill-blank-line
+          aria-hidden="true"
+          className="my-1.5 block w-full border-b border-current"
+        />
+      ))}
+    </span>
+  )
+}
+
+export type BlankSizeSource = {
+  blankShape?: unknown
+  blankWidth?: unknown
+  blankLines?: unknown
+}
+
+/** 按预设渲染只读空：多行预设渲染 n 行横线，其余渲染内联横线 */
+export function readOnlyBlankNode(source: BlankSizeSource, key?: string | number) {
+  const size = blankSizeOf(source)
+  return size.block ? (
+    <BlankLines key={key} lines={size.lines} />
+  ) : (
+    <BlankLine key={key} width={size.width} />
+  )
+}
+
 /** 只读页面的 renderText 回调；题干没有占位符时返回 undefined（走默认文本渲染） */
-export function readOnlyBlankRenderer(stem: string | undefined | null, width?: number) {
+export function readOnlyBlankRenderer(
+  stem: string | undefined | null,
+  source?: BlankSizeSource | number,
+) {
   if (!hasInlineBlanks(stem)) return undefined
-  const render = createBlankTextRenderer((index) => <BlankLine key={index} width={width} />)
+  const blank: BlankSizeSource =
+    typeof source === 'number' ? { blankWidth: source } : source ?? {}
+  const render = createBlankTextRenderer((index) => readOnlyBlankNode(blank, index))
   return render
 }
 

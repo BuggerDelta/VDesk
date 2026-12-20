@@ -39,6 +39,9 @@ export interface Option {
   content: string
 }
 
+/** 填空题内联空的大小预设：短 / 默认 / 中 / 长 / 多行（n 行书写区） */
+export type BlankShape = 'short' | 'default' | 'medium' | 'long' | 'lines'
+
 export interface Question {
   id: string
   type: QuestionType
@@ -49,6 +52,10 @@ export interface Question {
   blankCount?: number
   /** 填空题：题干中可用 {{1}}、{{2}}… 指定空的位置；不写则空统一排在题干下方 */
   blankWidth?: number
+  /** 填空题：空大小预设（旧题没有该字段时按 blankWidth 推断） */
+  blankShape?: BlankShape
+  /** 填空题：blankShape 为 lines 时的行数（1–10） */
+  blankLines?: number
   answer: string
   analysis?: string
   /** 题目默认分值；试卷可单独配置每题分值（Paper.questionSettings） */
@@ -312,6 +319,8 @@ export interface AiModelConfig {
   temperature: number
   /** fs_read 读取图片时是否把图片作为附件交给模型（需要多模态模型） */
   vision: boolean
+  /** 内置本地小模型 id（对应 src/core/local-models/catalog.ts）；存在时请求走本机推理，不走远程 API */
+  builtinId?: string
 }
 
 /** 权限四档：readonly 仅读取 / restricted 所有修改需审批 / default 小改自动 + 大改审批 / full 完全放行 */

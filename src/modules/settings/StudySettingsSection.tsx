@@ -15,7 +15,7 @@ const MODE_OPTIONS: { value: StudyPlanningMode; label: string; desc: string }[] 
   { value: 'multi', label: '多项并进', desc: '按重要程度分配时间：把今天的可用时间按重要程度分给多项任务，同时推进。' },
 ]
 
-export function StudySettingsSection() {
+export function StudySettingsSection({ embedded = false, className = '' }: { embedded?: boolean; className?: string }) {
   const row = useLiveQuery(() => db.kv.get('study.prefs'), [])
   const prefs = row === undefined ? undefined : readPrefsFromRow(row)
   const calendar = prefs?.calendar ?? DEFAULT_STUDY_PREFS.calendar
@@ -74,7 +74,7 @@ export function StudySettingsSection() {
   const allHoliday = calendar.holidayWeekdays.length >= 7
 
   return (
-    <section data-study-settings-section className="card-surface mb-5 rounded-card px-5 py-4">
+    <section data-study-settings-section className={clsx('card-surface px-5 py-4', embedded ? 'rounded-card' : 'mb-5 rounded-card', className)}>
       <div className="flex items-center gap-2">
         <CalendarDays size={16} className="text-accent" />
         <h2 className="text-sm font-medium">学习规划</h2>

@@ -1,7 +1,7 @@
 // 设置页（D8）：AI 模型配置 + 测试连接；数据与备份（D10）导出 / 导入；外观与主题（D11）。
 // 0.3.3 起 AI 区块改为多模型列表管理，具体交互见 ./AiModelsSection.tsx。
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Database, Download, History, Loader2, PackageOpen, RotateCcw, Upload } from 'lucide-react'
+import { CalendarDays, Cpu, Database, Download, History, Loader2, PackageOpen, Palette, RotateCcw, ShieldCheck, Upload, type LucideIcon } from 'lucide-react'
 import clsx from 'clsx'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { listUndoableOps, undoOpLog, undoOpLogs } from '@/core/ai/undo'
@@ -20,6 +20,7 @@ import {
 } from '@/core/export/backup'
 import { toast } from '@/core/store/toast'
 import { AiModelsSection } from './AiModelsSection'
+import { BuiltinModelsSection } from './BuiltinModelsSection'
 import { AiPermissionSection } from './AiPermissionSection'
 import { AppearanceSection } from './AppearanceSection'
 import { StudySettingsSection } from './StudySettingsSection'
@@ -461,30 +462,67 @@ function BackupSection() {
   )
 }
 
+type SettingsTab = 'model' | 'permission' | 'study' | 'logs' | 'backup' | 'appearance'
+
+const SETTINGS_TABS: Array<{ tab: SettingsTab; label: string; icon: LucideIcon }> = [
+  { tab: 'model', label: 'AI 模型', icon: Cpu },
+  { tab: 'permission', label: '权限与工具包', icon: ShieldCheck },
+  { tab: 'study', label: '学习规划', icon: CalendarDays },
+  { tab: 'logs', label: '操作日志', icon: History },
+  { tab: 'backup', label: '数据与备份', icon: Database },
+  { tab: 'appearance', label: '外观与偏好', icon: Palette },
+]
+
 export function SettingsPage() {
   // 操作日志刷新 key：模型 / 设置保存后让日志区块重新读取（保持原行为）
   const [logRefreshKey, setLogRefreshKey] = useState(0)
+  const [tab, setTab] = useState<SettingsTab>('model')
 
   return (
     <div data-ai-settings className="mx-auto max-w-[860px] px-4 py-5 md:px-8 md:py-8">
       <header className="mb-6">
         <h1 className="text-[22px] font-semibold serif">设置</h1>
-        <p className="mt-1 text-sm text-muted">AI 模型、权限与工具包、数据备份与外观。API Key 只保存在本机浏览器中。</p>
+        <p className="mt-1 text-sm text-muted">按分类整理：AI 模型、权限、学习规划、操作日志、数据备份与外观。API Key 只保存在本机浏览器中。</p>
       </header>
 
-      <AiModelsSection onSaved={() => setLogRefreshKey((key) => key + 1)} />
-
-      <AiPermissionSection />
-
-      <StudySettingsSection />
-
-      <div className="mb-5">
-        <OperationLogSection refreshKey={logRefreshKey} />
+      <div role="tablist" aria-label="设置分类" data-settings-tabs className="mb-5 flex flex-wrap gap-1.5 rounded-card border border-line bg-surface p-1.5 shadow-sm">
+        {SETTINGS_TABS.map((item) => {
+          const Icon = item.icon
+          const active = tab === item.tab
+          return (
+            <button
+              key={item.tab}
+              type="button"
+              role="tab"
+              id={'settings-tab-' + item.tab}
+              aria-selected={active}
+              aria-controls={'settings-panel-' + item.tab}
+              data-settings-tab={item.tab}
+              onClick={() => setTab(item.tab)}
+              className={clsx(
+                'inline-flex items-center gap-1.5 rounded-ctrl px-3 py-1.5 text-sm transition focus-ring',
+                active ? 'bg-accentsoft font-medium text-accent' : 'text-muted hover:bg-paper hover:text-ink',
+              )}
+            >
+              <Icon size={15} /> {item.label}
+            </button>
+          )
+        })}
       </div>
 
-      <BackupSection />
-
-      <AppearanceSection />
+      <div role="tabpanel" id={'settings-panel-' + tab} aria-labelledby={'settings-tab-' + tab} data-settings-panel={tab} className="min-w-0">
+        {tab === 'model' && (
+          <>
+            <AiModelsSection onSaved={() => setLogRefreshKey((key) => key + 1)} />
+            <BuiltinModelsSection />
+          </>
+        )}
+        {tab === 'permission' && <AiPermissionSection />}
+        {tab === 'study' && <StudySettingsSection />}
+        {tab === 'logs' && <OperationLogSection refreshKey={logRefreshKey} />}
+        {tab === 'backup' && <BackupSection />}
+        {tab === 'appearance' && <AppearanceSection />}
+      </div>
     </div>
   )
 }

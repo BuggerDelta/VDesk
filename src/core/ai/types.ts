@@ -136,6 +136,8 @@ export interface ModelCallOptions {
   signal?: AbortSignal
   /** 思考强度：非 off 时请求体附带 reasoning_effort（OpenAI / DeepSeek 兼容写法） */
   reasoningEffort?: ReasoningEffort
+  /** 最大生成 token 数（仅本地小模型使用） */
+  maxTokens?: number
 }
 
 /** 模型原始 tool_calls（arguments 为 JSON 字符串，由 agent 解析） */

@@ -131,7 +131,7 @@ async function main() {
   // ---------------------------------------------------------------- A
   await step('A 首页欢迎与结构', async () => {
     const welcome = ((await page.textContent('[data-desk-welcome]')) || '').trim()
-    check('A', '欢迎语为「现在学点啥？」', welcome === '现在学点啥？', welcome)
+    check('A', '欢迎语为「Welcome Back, VLearners!」', welcome === 'Welcome Back, VLearners!', welcome)
     const greetingText = ((await page.textContent('[data-desk-greeting]')) || '').trim()
     const dateText = ((await page.textContent('[data-desk-date]')) || '').trim()
     check('A', '问候语与日期存在', /同学/.test(greetingText) && /\d{4} 年 \d{1,2} 月 \d{1,2} 日/.test(dateText), { greetingText, dateText })
@@ -141,11 +141,25 @@ async function main() {
     check('A', '时钟每秒走动（HH:mm:ss）', /^\d{2}:\d{2}:\d{2}$/.test(clockA) && clockA !== clockB, { clockA, clockB })
     const body = await page.evaluate(() => document.body.innerText || '')
     check('A', '旧快捷功能区已移除（不再显示「学习概览 / 今日计划」磁贴）', !body.includes('学习概览'), '')
-    const sections = await page.evaluate(() => ['[data-study-hero]', '[data-study-today-summary]', '[data-plan-section]', '[data-study-maybe-section]', '[data-study-time-section]', '[data-study-week-section]', '[data-study-new-task]'].map((s) => [s, !!document.querySelector(s)]))
-    check('A', '首页包含推荐 / 今日概况 / 今日计划 / 还可以干 / 可用时间 / 每周计划 / 新建任务', sections.every((s) => s[1]), sections)
-    const aiPlaceholder = await page.getAttribute('input[placeholder*="一句话指挥 AI"]', 'placeholder')
-    check('A', 'AI 输入条保留（Ctrl+J 提示存在）', !!aiPlaceholder && body.includes('Ctrl+J'), aiPlaceholder)
-    await shot('01-home', '新首页「现在学点啥？」')
+    const homeSections = await page.evaluate(() => ['[data-study-hero]', '[data-study-today-summary]', '[data-plan-section]', '[data-study-maybe-section]'].map((s) => [s, !!document.querySelector(s)]))
+    check('A', '首页包含开干 Hero / 今日概况 / 今日计划 / 还可以干', homeSections.every((s) => s[1]), homeSections)
+    const homeOnly = await page.evaluate(() => ['[data-study-time-section]', '[data-study-week-section]', '[data-study-new-task]', '[data-plan-page]'].map((s) => [s, !!document.querySelector(s)]))
+    check('A', '首页不再包含时间配置 / 每周计划 / 旧新建任务按钮 / 计划页容器', homeOnly.every((s) => !s[1]), homeOnly)
+    check('A', '首页右上角不再有「新建任务 / 新建资料 / 新建试卷」按钮', (await page.locator('button', { hasText: '新建资料' }).count()) === 0 && (await page.locator('button', { hasText: '新建试卷' }).count()) === 0 && (await page.locator('button', { hasText: '新建任务' }).count()) === 0, '')
+    check('A', '首页已去掉一句话指挥 AI 输入条', (await page.locator('input[placeholder*="一句话指挥 AI"]').count()) === 0, '')
+    await shot('01-home', '新首页「Welcome Back, VLearners!」')
+    await gotoHash('/plan')
+    await page.waitForSelector('[data-plan-page]', { timeout: 15000 })
+    const planSections = await page.evaluate(() => ['[data-plan-page]', '[data-plan-section]', '[data-study-time-section]', '[data-study-week-section]', '[data-study-new-task-more]'].map((s) => [s, !!document.querySelector(s)]))
+    check('A', '计划页包含今日计划 / 可用时间 / 每周计划 / 新建任务（更多选项）', planSections.every((s) => s[1]), planSections)
+    await shot('01b-plan', '新增计划页')
+    await gotoHash('/')
+    await page.waitForSelector('[data-desk-welcome]', { timeout: 15000 })
+    await page.keyboard.press('Control+j')
+    await page.waitForFunction(() => location.hash.indexOf('/assistant') >= 0, null, { timeout: 10000 })
+    check('A', 'Ctrl+J 仍可跳转到 AI 助手页', (await page.evaluate(() => location.hash)).indexOf('/assistant') >= 0, await page.evaluate(() => location.hash))
+    await gotoHash('/')
+    await page.waitForSelector('[data-plan-section]', { timeout: 15000 })
   })
 
   // ---------------------------------------------------------------- B
@@ -209,7 +223,9 @@ async function main() {
     const pad = (n) => String(n).padStart(2, '0')
     const hardVal = hard.getFullYear() + '-' + pad(hard.getMonth() + 1) + '-' + pad(hard.getDate()) + 'T' + pad(hard.getHours()) + ':' + pad(hard.getMinutes())
     const hardDay = await dbEval(async (ms) => { const t = await import('/src/core/study/time.ts'); return t.logicalDayKey(ms) }, hard.getTime())
-    await page.click('[data-study-new-task]')
+    await gotoHash('/plan')
+    await page.waitForSelector('[data-plan-page] [data-study-new-task-more]', { timeout: 15000 })
+    await page.click('[data-study-new-task-more]')
     await page.waitForSelector('[role="dialog"] [data-study-task-title]', { timeout: 10000 })
     await page.fill('[role="dialog"] [data-study-task-title]', 'd38 时间充裕任务')
     const dlg = page.locator('[role="dialog"]')
@@ -230,10 +246,15 @@ async function main() {
     const deferredText = await deferredGroup.innerText()
     check('B2', '时间充裕的远期任务进入「时间充裕 · 暂不安排」分组，不占今天时间', deferredText.includes('d38 时间充裕任务') && (await page.locator('[data-study-group="mustDo"] [data-plan-title]').allTextContents()).indexOf('d38 时间充裕任务') < 0, deferredText.slice(0, 160))
     // 每周计划：任务按硬截止日落到对应日期（若截止日在下一周则先翻到那一周）
+    const currentWeekRange = ((await page.textContent('[data-study-week-range]')) || '').trim()
     for (let i = 0; i < 3 && (await page.locator('[data-study-week-day="' + hardDay + '"]').count()) === 0; i += 1) await page.click('[aria-label="下一周"]')
     const weekCol = page.locator('[data-study-week-day="' + hardDay + '"]')
     const weekText = await weekCol.innerText()
     check('B2', '每周计划按截止日期把任务列到对应一天', (await page.locator('[data-study-week-day]').count()) === 7 && weekText.includes('d38 时间充裕任务'), weekText.slice(0, 120))
+    // 硬截止日可能落在下一周（例如周六 + 30 小时）：先回到本周，再验证今天高亮
+    if (((await page.textContent('[data-study-week-range]')) || '').trim() !== currentWeekRange) {
+      await page.locator('[data-study-week-section] button', { hasText: '回到本周' }).click()
+    }
     check('B2', '每周计划高亮今天（data-study-week-today=on 恰好 1 个）', (await page.locator('[data-study-week-today="on"]').count()) === 1, '')
     const rangeBefore = ((await page.textContent('[data-study-week-range]')) || '').trim()
     await page.click('[aria-label="下一周"]')
@@ -246,6 +267,7 @@ async function main() {
     for (let i = 0; i < 3 && (await page.locator('[data-study-week-task="' + weekTaskId + '"]').count()) === 0; i += 1) await page.click('[aria-label="下一周"]')
     await page.click('[data-study-week-task="' + weekTaskId + '"]')
     await page.waitForSelector('[role="dialog"] [data-study-task-title]', { timeout: 10000 })
+    await page.waitForFunction(() => { const i = document.querySelector('[role="dialog"] [data-study-task-title]'); return i && i.value === 'd38 时间充裕任务' }, null, { timeout: 10000 })
     check('B2', '点击每周计划任务打开编辑弹层（预填标题）', (await page.inputValue('[role="dialog"] [data-study-task-title]')) === 'd38 时间充裕任务', '')
     await page.locator('[role="dialog"] label', { hasText: '安排日期' }).locator('input').fill(todayKey)
     await page.locator('[role="dialog"] button', { hasText: '按今天安排' }).click()
@@ -267,6 +289,7 @@ async function main() {
     const singleScheduled = await page.evaluate(() => Array.from(document.querySelectorAll('[data-plan-item]')).filter((el) => /建议 \d{2}:\d{2}/.test(el.innerText)).length)
     check('D', '默认专注单项模式：今日计划中只有 1 项获得时间建议', singleScheduled === 1, { singleScheduled, singleCount })
     await gotoHash('/settings')
+    await page.click('[data-settings-tab="study"]')
     await page.waitForSelector('[data-study-settings-section]', { timeout: 15000 })
     const modeBefore = await dbEval(async () => { const r = await import('/src/core/study/repo.ts'); return (await r.loadStudyPrefs()).planningMode })
     check('D', '设置页含时间管理设置区，默认模式 single', (await page.locator('[data-study-mode-option]').count()) === 2 && modeBefore === 'single', modeBefore)
@@ -294,19 +317,24 @@ async function main() {
     await page.locator('[data-study-override-item="' + todayKey + '"] button', { hasText: '节假日' }).click()
     await page.waitForFunction((k) => { const el = document.querySelector('[data-study-override-item="' + k + '"]'); return el && el.innerText.includes('工作日') }, todayKey, { timeout: 10000 })
     await shot('04-settings', '时间管理设置区（多项并进 / 工作日节假日 / 自定义日期）')
-    await gotoHash('/')
-    await page.waitForSelector('[data-desk-welcome]', { timeout: 15000 })
+    await gotoHash('/plan')
+    await page.waitForSelector('[data-plan-section]', { timeout: 15000 })
     await page.waitForTimeout(600)
     const multiScheduled = await page.evaluate(() => Array.from(document.querySelectorAll('[data-plan-item]')).filter((el) => /建议 \d{2}:\d{2}/.test(el.innerText)).length)
     check('D', '多项并进模式：今日计划多项任务同时获得时间建议（≥2）', multiScheduled >= 2, { multiScheduled })
+    const modeBadge = await page.locator('[data-plan-section] h2').innerText()
+    check('D', '计划页标题模式徽标同步为「多项并进」', modeBadge.includes('多项并进'), modeBadge)
+    await gotoHash('/')
+    await page.waitForSelector('[data-study-today-summary]', { timeout: 15000 })
+    await page.waitForTimeout(400)
     const summaryText = await page.locator('[data-study-today-summary]').innerText()
     check('D', '自定义日期覆盖生效：首页今日概况显示「今天是工作日」', summaryText.includes('今天是工作日') && summaryText.includes('并进模式'), summaryText.slice(0, 120))
-    const modeBadge = await page.locator('[data-plan-section] h2').innerText()
-    check('D', '首页计划标题模式徽标同步为「多项并进」', modeBadge.includes('多项并进'), modeBadge)
   })
 
   // ---------------------------------------------------------------- C
   await step('C 可用时间与分区：固定额度、加时间、清空/离开、分区增删改', async () => {
+    await gotoHash('/plan')
+    await page.waitForSelector('[data-plan-page]', { timeout: 15000 })
     await page.waitForSelector('[data-study-zone="zone-study"]', { timeout: 15000 })
     const zoneStudy = page.locator('[data-study-zone="zone-study"]')
     const effBefore = parseDuration(await zoneStudy.locator('[data-study-zone-effective]').innerText())
@@ -376,6 +404,8 @@ async function main() {
 
   // ---------------------------------------------------------------- E / F
   await step('E/F 示例数据、还可以干、加入计划（首页 / 试卷 / 笔记 / 错题）', async () => {
+    await gotoHash('/')
+    await page.waitForSelector('[data-desk-welcome]', { timeout: 15000 })
     await page.click('[data-demo-desktop-load]')
     await page.waitForFunction(() => !document.querySelector('[data-demo-desktop-load]'), null, { timeout: 30000 })
     await page.waitForTimeout(600)
@@ -468,7 +498,7 @@ async function main() {
   })
 
   // ---------------------------------------------------------------- H
-  await step('H 填空内联空与空宽（编辑 / 预览 / 作答 / 打印）', async () => {
+  await step('H 填空内联空与空的大小预设（编辑 / 预览 / 作答 / 打印）', async () => {
     const seed = await dbEval(async () => {
       const papers = await import('/src/core/papers/index.ts')
       const p1 = await papers.createPaper({ title: 'd38 填空内联卷', subject: '数学', kind: 'exam', folderId: null })
@@ -490,7 +520,7 @@ async function main() {
       return { inlineCount: inline.length, inlineWidths: inline.map((el) => getComputedStyle(el).width), visibleInputs: visibleInputs.length, visibleLabels: visibleLabels.length, text: q.innerText.slice(0, 160) }
     })
     check('H', '答题页：题干内渲染 3 个内联填空输入框', answerInfo.inlineCount === 3 && answerInfo.visibleInputs === 3, answerInfo)
-    check('H', '内联输入框宽度 = 题目空宽 220px', answerInfo.inlineWidths.every((w) => w === '220px'), answerInfo.inlineWidths)
+    check('H', '内联输入框宽度 = 旧空宽 220 推断为「中」预设 200px', answerInfo.inlineWidths.every((w) => w === '200px'), answerInfo.inlineWidths)
     check('H', '内联空不再在题干下方重复列出空输入', answerInfo.visibleLabels === 0, answerInfo.visibleLabels)
     await page.locator('[data-inline-fill-blank="1"]').fill('7')
     await page.locator('[data-inline-fill-blank="2"]').fill('1')
@@ -522,41 +552,41 @@ async function main() {
       const lines = Array.from(card.querySelectorAll('[data-fill-blank-line]'))
       return { lines: lines.length, widths: lines.map((el) => getComputedStyle(el).width), hasLiteralMarker: card.innerText.includes('{{1}}'), text: card.innerText.slice(0, 120) }
     })
-    check('H', '试卷题目卡片预览：填空题渲染 3 条内联横线（宽 220px），不显示字面量 {{1}}', cardPreview.lines === 3 && cardPreview.widths.every((w) => w === '220px') && !cardPreview.hasLiteralMarker, cardPreview)
+    check('H', '试卷题目卡片预览：填空题渲染 3 条内联横线（中预设 200px），不显示字面量 {{1}}', cardPreview.lines === 3 && cardPreview.widths.every((w) => w === '200px') && !cardPreview.hasLiteralMarker, cardPreview)
     await page.locator('[data-question-edit]').first().click()
-    await page.waitForSelector('[role="dialog"] [data-blank-width-input]', { timeout: 10000 })
+    await page.waitForSelector('[role="dialog"] [data-blank-shape-select]', { timeout: 10000 })
     const editorInfo = await page.evaluate(() => {
       const dlg = document.querySelector('[role="dialog"]')
-      const widthInput = dlg.querySelector('[data-blank-width-input]')
-      return { widthValue: widthInput.value, hint: dlg.innerText.includes('{{1}}') && dlg.innerText.includes('插入空') }
+      const shapeSelect = dlg.querySelector('[data-blank-shape-select]')
+      return { shapeValue: shapeSelect.value, hint: dlg.innerText.includes('{{1}}') && dlg.innerText.includes('插入空') }
     })
-    check('H', '填空编辑弹层：空宽输入回填 220，并说明 {{1}} 占位符与「插入空」按钮', editorInfo.widthValue === '220' && editorInfo.hint, editorInfo)
-    await page.locator('[role="dialog"] [data-blank-width-input]').fill('300')
+    check('H', '填空编辑弹层：空的大小回填「中」，并说明 {{1}} 占位符与「插入空」按钮', editorInfo.shapeValue === 'medium' && editorInfo.hint, editorInfo)
+    await page.locator('[role="dialog"] [data-blank-shape-select]').selectOption('long')
     await page.locator('[role="dialog"] [data-insert-blank-marker]').click()
     const stemAfterInsert = await page.locator('[role="dialog"] textarea[aria-label="题干"]').inputValue()
     check('H', '点击「插入空」在题干追加 {{4}} 占位符', stemAfterInsert.includes('{{4}}'), stemAfterInsert)
     await page.locator('[role="dialog"] textarea[aria-label="填空题答案"]').fill('7|||1|||-1|||0')
     await page.locator('[role="dialog"] [aria-label="保存题目"]').click()
-    await page.waitForFunction(() => !document.querySelector('[role="dialog"] [data-blank-width-input]'), null, { timeout: 10000 })
+    await page.waitForFunction(() => !document.querySelector('[role="dialog"] [data-blank-shape-select]'), null, { timeout: 10000 })
     await page.waitForTimeout(500)
-    const dbAfterEdit = await dbEval(async (qid) => { const db = (await import('/src/core/db/schema.ts')).db; const q = await db.questions.get(qid); return { blankWidth: q.blankWidth, blankCount: q.blankCount, stem: q.stem, answer: q.answer } }, seed.fillQid)
-    check('H', '保存后题库/试卷题目：blankWidth=300、blankCount=4、题干含 {{4}}', dbAfterEdit.blankWidth === 300 && dbAfterEdit.blankCount === 4 && dbAfterEdit.stem.includes('{{4}}'), dbAfterEdit)
+    const dbAfterEdit = await dbEval(async (qid) => { const db = (await import('/src/core/db/schema.ts')).db; const q = await db.questions.get(qid); return { blankShape: q.blankShape, blankWidth: q.blankWidth, blankCount: q.blankCount, stem: q.stem, answer: q.answer } }, seed.fillQid)
+    check('H', '保存后题库/试卷题目：blankShape=long、blankWidth=320、blankCount=4、题干含 {{4}}', dbAfterEdit.blankShape === 'long' && dbAfterEdit.blankWidth === 320 && dbAfterEdit.blankCount === 4 && dbAfterEdit.stem.includes('{{4}}'), dbAfterEdit)
     await page.waitForTimeout(400)
     const cardAfter = await page.evaluate(() => { const card = document.querySelector('[data-question-card]'); const lines = Array.from(card.querySelectorAll('[data-fill-blank-line]')); return { lines: lines.length, widths: lines.map((el) => getComputedStyle(el).width) } })
-    check('H', '保存后卡片预览同步为 4 条宽 300px 横线', cardAfter.lines === 4 && cardAfter.widths.every((w) => w === '300px'), cardAfter)
+    check('H', '保存后卡片预览同步为 4 条宽 320px 横线（长预设）', cardAfter.lines === 4 && cardAfter.widths.every((w) => w === '320px'), cardAfter)
     await gotoHash('/paper/' + seed.fillPaperId + '/answer')
     await page.reload({ waitUntil: 'domcontentloaded' })
     await page.waitForSelector('[data-answer-question]', { timeout: 15000 })
     await page.waitForTimeout(500)
     const afterEditAnswer = await page.evaluate(() => { const q = document.querySelector('[data-answer-question]'); const inline = Array.from(q.querySelectorAll('[data-inline-fill-blank]')); return { count: inline.length, widths: inline.map((el) => getComputedStyle(el).width), values: inline.map((el) => el.value) } })
-    check('H', '空宽修改后答题页：4 个内联空均 300px，旧作答保留回填', afterEditAnswer.count === 4 && afterEditAnswer.widths.every((w) => w === '300px') && afterEditAnswer.values.slice(0, 3).join(',') === '7,1,-1', afterEditAnswer)
-    await shot('11-fill-answer-300', '空宽 300px 的 4 个内联空')
+    check('H', '预设改为「长」后答题页：4 个内联空均 320px，旧作答保留回填', afterEditAnswer.count === 4 && afterEditAnswer.widths.every((w) => w === '320px') && afterEditAnswer.values.slice(0, 3).join(',') === '7,1,-1', afterEditAnswer)
+    await shot('11-fill-answer-300', '长预设 320px 的 4 个内联空')
     // 打印页横线
     await gotoHash('/paper/' + seed.fillPaperId + '/print')
     await page.waitForSelector('[data-print-page][data-print-page-state="ready"]', { timeout: 20000 })
     await page.waitForTimeout(500)
     const printFill = await page.evaluate(() => { const lines = Array.from(document.querySelectorAll('[data-print-page] [data-fill-blank-line]')); return { count: lines.length, widths: lines.map((el) => getComputedStyle(el).width) } })
-    check('H', '打印页填空题渲染 4 条内联横线（宽 300px）', printFill.count === 4 && printFill.widths.every((w) => w === '300px'), printFill)
+    check('H', '打印页填空题渲染 4 条内联横线（宽 320px）', printFill.count === 4 && printFill.widths.every((w) => w === '320px'), printFill)
   })
 
   // ---------------------------------------------------------------- I

@@ -730,6 +730,7 @@ async function main() {
   // ---------------------------------------------------------------- E
   await step("E 权限四档", async () => {
     await gotoHash("/settings")
+    await page.click('[data-settings-tab="permission"]')
     const section = await waitVisible(page.locator("[data-ai-permission]"), 15000, "data-ai-permission")
     check("E", "设置页存在 AI 权限区块", section)
     const modeButtons = page.locator("[data-ai-permission-mode]")
@@ -747,6 +748,8 @@ async function main() {
     check("E", "切到「仅读取」后 settings.ai.permissionMode 落库", dbReadonly, { permissionMode: (await readAiSettings()).permissionMode })
 
     await page.reload({ waitUntil: "domcontentloaded" })
+    await page.waitForSelector('[data-settings-tab="permission"]', { timeout: 15000 })
+    await page.click('[data-settings-tab="permission"]')
     await waitVisible(page.locator("[data-ai-permission]"), 15000, "刷新后权限区块")
     const readonlySelected = await waitUntil(
       async () =>
@@ -785,6 +788,8 @@ async function main() {
     check("F", "关闭「题库」包后 disabledPacks 落库且开关为 off", disabled && offAttr === "false", { offAttr, disabledPacks: (await readAiSettings()).disabledPacks })
 
     await page.reload({ waitUntil: "domcontentloaded" })
+    await page.waitForSelector('[data-settings-tab="permission"]', { timeout: 15000 })
+    await page.click('[data-settings-tab="permission"]')
     const packAfterReload = page.locator('[data-ai-pack-item][data-ai-pack-id="bank"]').first()
     await waitVisible(packAfterReload, 15000, "刷新后工具包区块")
     const reloadOff = await waitUntil(
