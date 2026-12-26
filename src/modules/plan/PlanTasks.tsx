@@ -118,7 +118,7 @@ function PlanTasksInner({ ctrl, data }: { ctrl: PlanController; data: StudyDeskD
 
   function toggleDone(task: StudyTask) {
     if (task.status === 'done') {
-      toast.info('已完成的任务可在「回顾」里撤销最近一条完成记录后重新打开');
+      toast.info('已完成的任务可在工作台「今天已完成」里撤销最近一条完成记录后重新打开');
       return;
     }
     void handleComplete(task);
@@ -180,7 +180,7 @@ function PlanTasksInner({ ctrl, data }: { ctrl: PlanController; data: StudyDeskD
             data-pt-toggle={task.id}
             aria-label={done ? '已完成' : `完成任务：${task.title}`}
             aria-pressed={done}
-            title={done ? '已完成（可在回顾中撤销后重新打开）' : children.length > 0 ? '完成（需先完成所有子任务）' : '标记完成'}
+            title={done ? '已完成（可在工作台撤销后重新打开）' : children.length > 0 ? '完成（需先完成所有子任务）' : '标记完成'}
             onClick={() => toggleDone(task)}
             className={clsx('mt-0.5 shrink-0 rounded-full transition focus-ring', done ? 'text-success' : 'text-muted hover:text-accent')}
           >
@@ -401,7 +401,7 @@ function PlanTasksInner({ ctrl, data }: { ctrl: PlanController; data: StudyDeskD
           )}
         </div>
         <div className="border-t border-line bg-paper/40 px-4 py-2.5 text-[11px] leading-relaxed text-muted sm:px-5">
-          提示：拖动排序只在同一父任务下生效；要调整所属分区请在编辑弹层里修改。已完成的任务可通过「回顾」撤销最近一条完成记录后重新打开。
+          提示：拖动排序只在同一父任务下生效；要调整所属分区请在编辑弹层里修改。已完成的任务可通过工作台「今天已完成」撤销最近一条完成记录后重新打开。
         </div>
       </section>
 

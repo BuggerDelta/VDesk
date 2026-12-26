@@ -1,7 +1,7 @@
 {
   "name": "vdesk",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -62,7 +62,8 @@
     "icons:android": "python scripts/make-android-icons.py",
     "apk:build": "node scripts/build-apk.mjs",
     "verify:apk": "node scripts/verify-apk.mjs",
-    "verify:d42": "node scripts/verify-d42.mjs"
+    "verify:d42": "node scripts/verify-d42.mjs",
+    "verify:d43": "node scripts/verify-d43.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.3",

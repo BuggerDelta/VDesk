@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { CalendarDays, CheckCircle2, Pencil, Pin, PinOff, Plus, RotateCcw, Target, Trash2 } from 'lucide-react'
 import { Modal } from '@/components/common/Modal'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { PageHeader } from '@/components/common/PageHeader'
 import { toast } from '@/core/store/toast'
 import { PINNED_GOAL_LIMIT } from '@/core/study/constants'
 import { addGoal, deleteGoal, listGoals, toggleGoalDone, toggleGoalPin, updateGoal } from '@/core/study/goals'
@@ -158,10 +159,10 @@ export function GoalsPage() {
                 data-goal-pin-toggle
                 onClick={() => void handlePin(goal)}
                 aria-label={goal.pinned ? '取消钉选' : '钉到首页'}
-                title={goal.pinned ? '取消钉选' : '钉到首页右上角'}
+                title={goal.pinned ? '取消钉选' : '钉到工作台'}
                 className={'flex h-8 items-center gap-1 rounded-ctrl border px-2 text-[11px] transition focus-ring ' + (goal.pinned ? 'border-accent bg-accentsoft text-accent' : 'border-line bg-surface text-muted hover:border-accent hover:text-accent')}
               >
-                {goal.pinned ? <PinOff size={13} /> : <Pin size={13} />}{goal.pinned ? '取消钉选' : '钉到首页'}
+                {goal.pinned ? <PinOff size={13} /> : <Pin size={13} />}{goal.pinned ? '取消钉选' : '钉到工作台'}
               </button>
             )}
             <button
@@ -201,15 +202,13 @@ export function GoalsPage() {
   }
 
   return (
-    <div data-goals-page className="mx-auto w-full min-w-0 max-w-[1120px] px-3 py-4 sm:px-4 md:px-8 md:py-8">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-serif text-[24px] font-semibold leading-tight text-ink md:text-[28px]">目标</h1>
-          <p className="mt-1 text-sm text-muted">
-            写下想实现的目标，设定实现时间；最多钉选 <span data-goal-pin-limit>{PINNED_GOAL_LIMIT}</span> 个到首页右上角。
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <div data-goals-page className="flex h-full min-h-0 w-full min-w-0 flex-col">
+      <PageHeader
+        icon={<Target size={16} strokeWidth={1.8} />}
+        title="目标"
+        subtitle={<>写下想实现的目标，设定实现时间；最多钉选 <span data-goal-pin-limit>{PINNED_GOAL_LIMIT}</span> 个到工作台</>}
+        actions={
+          <>
           <span className="rounded-full bg-accentsoft px-2.5 py-1 text-xs text-accent" data-goal-pin-count>已钉选 {pinnedCount} / {PINNED_GOAL_LIMIT}</span>
           <button
             type="button"
@@ -219,8 +218,11 @@ export function GoalsPage() {
           >
             <Plus size={15} /> 新建目标
           </button>
-        </div>
-      </header>
+          </>
+        }
+      />
+      <div className="min-h-0 flex-1 overflow-auto" data-goals-scroll>
+      <div className="mx-auto w-full min-w-0 max-w-[1120px] px-4 py-5 md:px-8 md:py-6">
 
       <div className="mb-4 flex flex-wrap gap-1.5" role="tablist" aria-label="按分类筛选目标">
         <button
@@ -270,11 +272,12 @@ export function GoalsPage() {
         </>
       )}
 
+      </div>
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
         title={editing ? '编辑目标' : '新建目标'}
-        description="目标会显示在「目标」页；钉选后会出现在首页右上角。"
+        description="目标会显示在「目标」页；钉选后会出现在工作台顶部。"
         width={520}
         footer={
           <div className="flex justify-end gap-2">
@@ -362,7 +365,7 @@ export function GoalsPage() {
               onChange={(e) => setForm({ ...form, pinned: e.target.checked })}
               className="h-4 w-4 accent-[rgb(var(--accent-rgb))]"
             />
-            <span>钉在首页右上角</span>
+            <span>钉在工作台</span>
             <span className="ml-auto text-[11px] text-muted">已钉选 {pinnedCount} / {PINNED_GOAL_LIMIT}</span>
           </label>
         </div>
@@ -379,6 +382,7 @@ export function GoalsPage() {
           if (deleting) void handleDelete(deleting)
         }}
       />
+      </div>
     </div>
   )
 }

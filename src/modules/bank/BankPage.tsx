@@ -12,6 +12,7 @@ import { toast } from '@/core/store/toast'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Modal } from '@/components/common/Modal'
+import { PageHeader } from '@/components/common/PageHeader'
 import { TagInput } from '@/components/common/TagInput'
 
 const CONTROL_CLASS =
@@ -151,13 +152,13 @@ export function BankPage() {
   }, [deleteIds, deleting])
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 md:p-6" data-bank-page>
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">题库</h2>
-          <p className="mt-1 text-sm text-muted">集中管理题目，可从任意题目一键入库。</p>
-        </div>
-        <div className="flex items-center gap-2">
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-col" data-bank-page>
+      <PageHeader
+        icon={<Library size={16} strokeWidth={1.8} />}
+        title="题库"
+        subtitle="集中管理题目，可从任意题目一键入库。"
+        actions={
+          <>
           <span data-bank-count className="rounded-ctrl bg-paper px-2 py-1 text-[12px] tabular-nums text-muted">
             共 {items.length} 条
           </span>
@@ -171,8 +172,11 @@ export function BankPage() {
           >
             {allSelected ? '取消全选' : '全选'}
           </button>
-        </div>
-      </header>
+          </>
+        }
+      />
+      <div className="min-h-0 flex-1 overflow-auto" data-bank-scroll>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 md:p-6">
 
       {/* 筛选区 */}
       <div
@@ -321,6 +325,8 @@ export function BankPage() {
         onConfirm={() => void confirmDelete()}
         onCancel={() => setDeleteIds(null)}
       />
+      </div>
+      </div>
     </div>
   )
 }

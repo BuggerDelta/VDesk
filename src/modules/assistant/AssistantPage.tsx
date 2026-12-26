@@ -68,7 +68,7 @@ export function AssistantPage() {
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col bg-surface">
-        <header className="flex h-[58px] shrink-0 items-center gap-3 border-b border-line px-4 md:px-6">
+        <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-line bg-paper px-3 md:gap-3 md:px-6">
           {/* 手机端：会话抽屉入口（桌面端会话栏固定在左侧） */}
           <button
             type="button"
@@ -76,12 +76,16 @@ export function AssistantPage() {
             aria-label="会话"
             title="会话列表"
             data-mobile-chat-toggle
-            className="focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-ctrl text-muted transition hover:bg-paper hover:text-ink md:hidden"
+            className="focus-ring flex h-9 w-9 shrink-0 items-center justify-center rounded-ctrl text-muted transition hover:bg-surface hover:text-ink md:hidden"
           >
             <MessageSquare size={18} strokeWidth={1.8} />
           </button>
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate text-base font-semibold serif">AI 助手</h1>
+          <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accentsoft text-accent md:flex">
+            <MessageSquare size={16} strokeWidth={1.8} />
+          </span>
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h1 className="shrink-0 text-[15px] font-semibold leading-none serif">AI 助手</h1>
+            <span className="hidden truncate text-xs text-muted sm:inline">对话、出题、整理资料</span>
             {demoMode && (
               <span
                 data-ai-demo-badge

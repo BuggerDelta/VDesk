@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import clsx from 'clsx'
 import { CalendarDays, Check, Plus, X } from 'lucide-react'
 import { db } from '@/core/db/schema'
-import { readPrefsFromRow, saveStudyPrefs } from '@/core/study/repo'
+import { readPrefsFromRow, saveStudyPrefs, updateZone } from '@/core/study/repo'
 import { DEFAULT_STUDY_PREFS } from '@/core/study/constants'
-import type { StudyDayType, StudyPlanningMode } from '@/core/study/types'
+import type { StudyDayType, StudyPlanningMode, StudyZone } from '@/core/study/types'
 import { toast } from '@/core/store/toast'
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0]
@@ -17,6 +17,8 @@ const MODE_OPTIONS: { value: StudyPlanningMode; label: string; desc: string }[] 
 
 export function StudySettingsSection({ embedded = false, className = '' }: { embedded?: boolean; className?: string }) {
   const row = useLiveQuery(() => db.kv.get('study.prefs'), [])
+  const zoneRows = useLiveQuery(() => db.studyZones.toArray(), [])
+  const zones = (zoneRows ?? []).slice().sort((a, b) => (a.id === 'zone-unassigned' ? 1 : 0) - (b.id === 'zone-unassigned' ? 1 : 0) || a.createdAt - b.createdAt)
   const prefs = row === undefined ? undefined : readPrefsFromRow(row)
   const calendar = prefs?.calendar ?? DEFAULT_STUDY_PREFS.calendar
   const mode = prefs?.planningMode ?? DEFAULT_STUDY_PREFS.planningMode
@@ -74,16 +76,32 @@ export function StudySettingsSection({ embedded = false, className = '' }: { emb
   const allHoliday = calendar.holidayWeekdays.length >= 7
 
   return (
-    <section data-study-settings-section className={clsx('card-surface px-5 py-4', embedded ? 'rounded-card' : 'mb-5 rounded-card', className)}>
+    <section id="settings-study" data-study-settings-section data-settings-anchor="study" className={clsx('card-surface scroll-mt-4 px-5 py-4', embedded ? 'rounded-card' : 'mb-5 rounded-card', className)}>
       <div className="flex items-center gap-2">
         <CalendarDays size={16} className="text-accent" />
         <h2 className="text-sm font-medium">学习规划</h2>
       </div>
       <p className="mt-1 text-xs leading-relaxed text-muted">
-        决定首页如何安排任务，以及每天可用的固定时间按「工作日」还是「节假日」计算。
+        决定工作台如何安排任务，以及每天可用的固定时间按「工作日」还是「节假日」计算。
       </p>
 
-      <div className="mt-4">
+      <div id="settings-study-fixed" data-study-settings-anchor="study-fixed" className="mt-4 scroll-mt-4 rounded-card border border-line bg-paper/40 p-3.5">
+        <h3 className="text-xs font-semibold text-ink">固定可用时间（工作日 / 节假日）</h3>
+        <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+          按分区分开设置工作日和节假日每天自动恢复的固定时间（分钟/天）。保存后计划页立即生效；当前日期算工作日还是节假日由下方每周设置与自定义日期决定。
+        </p>
+        {zones.length === 0 ? (
+          <p className="mt-2 text-[11px] text-muted">还没有分区，先到计划页的分区与时间里新建一个分区。</p>
+        ) : (
+          <div className="mt-2.5 space-y-2">
+            {zones.map((zone) => (
+              <ZoneFixedTimeRow key={zone.id} zone={zone} />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div id="settings-study-mode" data-study-settings-anchor="study-mode" className="mt-5 scroll-mt-4">
         <h3 className="text-xs font-semibold text-ink">规划模式</h3>
         <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {MODE_OPTIONS.map((option) => {
@@ -112,7 +130,7 @@ export function StudySettingsSection({ embedded = false, className = '' }: { emb
         </div>
       </div>
 
-      <div className="mt-5">
+      <div id="settings-study-calendar" data-study-settings-anchor="study-calendar" className="mt-5 scroll-mt-4">
         <h3 className="text-xs font-semibold text-ink">每周的工作日与节假日</h3>
         <p className="mt-0.5 text-[11px] text-muted">点亮的日子按「节假日」额度计算可用时间，其余按「工作日」计算。</p>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -201,5 +219,80 @@ export function StudySettingsSection({ embedded = false, className = '' }: { emb
         )}
       </div>
     </section>
+  )
+}
+
+/** 单个分区的固定可用时间（工作日 / 节假日）编辑行。 */
+function ZoneFixedTimeRow({ zone }: { zone: StudyZone }) {
+  const [workday, setWorkday] = useState(String(zone.workdayMinutes))
+  const [holiday, setHoliday] = useState(String(zone.holidayMinutes))
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    setWorkday(String(zone.workdayMinutes))
+    setHoliday(String(zone.holidayMinutes))
+  }, [zone.workdayMinutes, zone.holidayMinutes])
+
+  async function save() {
+    const wd = Math.round(Number(workday))
+    const hd = Math.round(Number(holiday))
+    if (!Number.isFinite(wd) || !Number.isFinite(hd) || wd < 0 || hd < 0 || wd > 1440 || hd > 1440) {
+      toast.error('固定可用时间需在 0–1440 分钟之间')
+      return
+    }
+    setSaving(true)
+    try {
+      await updateZone(zone.id, { workdayMinutes: wd, holidayMinutes: hd })
+      toast.success(`已更新「${zone.name}」的固定可用时间`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const dirty = Math.round(Number(workday)) !== zone.workdayMinutes || Math.round(Number(holiday)) !== zone.holidayMinutes
+  return (
+    <div data-study-fixed-zone={zone.id} className="flex flex-wrap items-end gap-2 rounded-ctrl border border-line bg-surface px-3 py-2.5">
+      <span className="mb-2 flex min-w-[72px] items-center gap-1.5 text-xs font-medium text-ink">
+        <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: zone.color }} />
+        <span className="truncate">{zone.name}</span>
+      </span>
+      <label className="flex flex-col gap-1">
+        <span className="text-[11px] text-muted">工作日固定可用时间（分钟/天）</span>
+        <input
+          type="number"
+          min={0}
+          max={1440}
+          step={15}
+          data-study-fixed-workday={zone.id}
+          value={workday}
+          onChange={(e) => setWorkday(e.target.value)}
+          className="h-8 w-28 rounded-ctrl border border-line bg-paper px-2 text-xs text-ink outline-none focus:border-accent focus-ring"
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-[11px] text-muted">节假日固定可用时间（分钟/天）</span>
+        <input
+          type="number"
+          min={0}
+          max={1440}
+          step={15}
+          data-study-fixed-holiday={zone.id}
+          value={holiday}
+          onChange={(e) => setHoliday(e.target.value)}
+          className="h-8 w-28 rounded-ctrl border border-line bg-paper px-2 text-xs text-ink outline-none focus:border-accent focus-ring"
+        />
+      </label>
+      <button
+        type="button"
+        data-study-fixed-save={zone.id}
+        disabled={saving || !dirty}
+        onClick={() => void save()}
+        className="h-8 rounded-ctrl bg-accent px-3 text-xs font-medium text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40 focus-ring"
+      >
+        {saving ? '保存中…' : '保存'}
+      </button>
+    </div>
   )
 }

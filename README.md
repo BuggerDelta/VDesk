@@ -82,6 +82,7 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 | 0.3.9 首页改版、计划与目标 | ✅ D34 可用（源码 0.3.9，未打包：首页 Welcome Back, VLearners! + 左大时钟 + 开干 / 5 分钟休息 / 离开会话 + 右侧钉选目标上限 3；新增 `/plan` 计划页与 `/goals` 目标页（实现时间 / 分类 / 进度 / 钉选 / 完成）；设置页分 6 页签；填空空宽改短 / 默认 / 中 / 长 / N 行预设；打印改为 JS 精确分页并加页眉「VDesk试卷」与页脚页码；手机首页无横向溢出） |
 | 0.3.9 内置小模型 | ✅ D40 可用（源码 0.3.9，未打包：「设置 → AI 模型」新增内置小模型区，4 个 ONNX 模型 Qwen3 0.6B / FunctionGemma 270M / LFM3 1.7B / MiniCPM5 1B；WebGPU（q4f16）与 WASM（q4）设备选择与自动回退、hf-mirror / huggingface 下载源、分文件进度与取消、本地缓存 / 卸载 / 删除 / 测试运行；AI 对话对内置模型走本地推理，不进入演示模式、不下发工具；verify:d40 桩测试 8 步 64 项通过，真实权重端到端未跑） |
 | 0.5.0 出题/判题模型与本地模型扩展 | ✅ D42 可用（源码 0.5.0，未打包：设置 → AI 模型新增「出题与判题模型」两项 `data-task-models-section`，可分别为 AI 出题 / AI 判题指定配置中的任一模型（含内置小模型），未指定或模型被删除时回退当前模型；内置小模型目录新增 LFM2.5 2.6B（官方 ONNX）与 Phi-4-mini (ONNX)：社区微调 ToolSense 仅发布 GGUF / LoRA 权重，浏览器端暂无法加载，这里提供同基座的社区 ONNX 转换版并在界面注明） |
+| 0.6.0 工作台合并与专注会话 | ✅ D43 可用（源码 0.6.0，未打包：计划 / 目标 / 题库 / AI 助手顶栏统一样式；`/` 重定向 `/plan`，主导航去掉「桌面」；计划页移除「回顾」与页内设置，设置链接跳 `/settings?tab=study` 对应锚点；固定可用时间按分区分别配置工作日 / 节假日；去掉「离开」，开干加时后显示 休息一下 / 完成当前任务 / 结束本轮专注 / 暂时跳过该任务；完成当前任务且仍有可用时间时自动接力下一项、不结束专注，可用时间耗尽自动结束；原首页今日计划 / 还可以干 / 钉选目标 / 快速开始并入工作台） |
 | 0.4.0 计划页 Clockie 式改造 | ✅ D41 可用（源码 0.4.0，未打包：`/plan` 重做为 Clockie 式工作台——顶栏状态与品牌、左侧工作台导航 / 分区待办 / 本机安全保存卡、今日总览（Hero 开干·休息·离开·计时、分区概览加时加任务、今日排程、快速开始、今日已完成）、任务清单（树形 / 筛选 / 子任务 / 折叠 / 同级排序 / 编辑 / 删除）、分区与时间（分区任务卡 + 每周计划）、回顾（统计 / 7 日投入 / 分区 / 流水 / 已完成 / 撤销）、设置与备份；开干前加时弹层；Modal 弹层内容内边距修复；手机 390px 无横向溢出） |
 
 ### 资料夹（D2–D3 已完成）
@@ -363,6 +364,17 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 - 注意：`verify:d30` 内部用 `page.evaluate` 动态 import `src/**` 源码（如 `src/core/demo/index.ts`），只能在 dev 服务器（`npm run dev`）上运行；生产构建的可用性由 `verify:desktop`（file:// 加载 asar 内产物）与 `verify:apk` 覆盖
 - 验收：`npm run verify:d30`（新增 `scripts/verify-d30.mjs`，需在 dev 服务器上运行）覆盖上述八项 + 1440 桌面与 390×844 手机无回归；报告 `artifacts/verify-report-d30.json`（ok:true，八项 scope 全部覆盖），截图 `artifacts/d30-01…06-*.png`
 
+### 0.6.0 工作台合并与专注会话更新（D43 已完成源码与验收，未打包）
+
+> 版本：源码版本号为 `0.6.0`（内部代号 D43）。按需求本轮**未重新打包**，`release/` 中的 Windows 安装包与 Android APK 仍为 0.3.8；`android/app/build.gradle` / `scripts/build-apk.mjs` 的默认版本已升至 `0.6.0` / `versionCode 12`。
+
+- 顶栏统一：新增 `src/components/common/PageHeader.tsx`（52px 顶栏：28×28 图标盒、标题、副标题、右侧操作），计划 / 目标 / 题库共用；AI 助手头部同步为 52px 同款图标盒、字体与底色（保留移动端会话抽屉入口）
+- 计划页合并与入口调整：主导航去掉「桌面」，`/` 重定向到 `/plan`；计划页只保留 今日总览 / 任务清单 / 分区与时间 三个视图，移除「回顾」与页内「设置与备份」，顶栏与侧栏的设置入口跳转 `/settings?tab=study`（并定位到对应锚点，固定可用时间链接到 `#settings-study-fixed`）；原首页的今日计划（`TodayPlanPanel`）、还可以干、钉选目标与快速开始区并入工作台
+- 固定可用时间按工作日 / 节假日分设：设置 → 学习规划「固定可用时间（工作日 / 节假日）」按分区提供两个输入 `[data-study-fixed-workday]` / `[data-study-fixed-holiday]` 与保存按钮 `[data-study-fixed-save]`，写回 `studyZones` 的 `workdayMinutes` / `holidayMinutes`
+- 专注会话：移除「离开」；点「开干」先打开加时弹层选可用时间，开始后显示 计时 / 休息一下 / 完成当前任务 / 结束本轮专注 / 暂时跳过该任务；「完成当前任务」在仍有可用时间且存在下一项可执行任务时自动开始下一项、不结束专注（toast 可撤销），无可用时间或无下一项时结束本轮；当前可用时间耗尽时自动结算并结束专注；「休息一下」为 5 分钟休息，可继续开干；「暂时跳过该任务」切到下一项可执行任务；活动会话中完成叶子任务不再按剩余预估分钟预扣可用时间（非活动完成仍按预估结算）
+- 相关实现：`src/core/study/session.ts` 新增 `settleWork` / `tickWork` / `endFocusSession` / `switchFocusTask` / `totalEffectiveMinutes`；`src/modules/plan/controller.ts` 管理开干 / 休息 / 继续 / 完成接力 / 跳过 / 结束 / 自动结束与撤销
+- 验收：`npm run verify:d43`（`scripts/verify-d43.mjs`，dev 服务器）——四页顶栏统一样式与导航合并 / 固定可用时间保存与显示 / 设置入口与锚点 / 专注会话接力 / 可用时间耗尽自动结束 / 手机 390px 四页无横向溢出；报告 `artifacts/verify-report-d43.json`；旧脚本 `verify:d38` / `verify:d39` / `verify:d41` 已适配
+
 ### 0.5.0 出题/判题模型独立配置与新增本地模型（D42 已完成源码与验收，未打包）
 
 > 版本：源码版本号为 `0.5.0`（内部代号 D42）。按需求本轮**未重新打包**，`release/` 中的 Windows 安装包与 Android APK 仍为 0.3.8；`android/app/build.gradle` / `scripts/build-apk.mjs` 的默认版本已升至 `0.5.0` / `versionCode 11`。
@@ -562,6 +574,7 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 - `npm run verify:d40`：内置小模型验收（dev 服务器，桩测试）——内置模型区与硬件探测 / 下载进度·取消·缓存复用 / 设为当前并切换 / WebGPU 回退 WASM / 测试运行 / AI 对话本地流式回复与中止 / 复用已加载生成器；报告 `artifacts/verify-report-d40.json`（8 步 / 64 项）
 - `npm run verify:d42`：0.5.0 出题 / 判题模型独立配置验收（dev 服务器）——设置页出题与判题两个下拉（跟随当前 + 各配置模型）/ 分别选择并保存 `ai.taskModels` 与刷新回显 / `configFromTaskSettings` 解析与删除所选模型后回退当前模型 / `question_generate` 实际请求发往出题模型的端点与模型名 / 内置模型目录新增 LFM2.5 2.6B 与 Phi-4-mini；报告 `artifacts/verify-report-d42.json`
 - `npm run verify:d41`：0.4.0 计划页 Clockie 式改造验收（dev 服务器）——工作台结构 / 开干加时弹层与会话 / 任务清单筛选排序子任务 / 分区任务卡与每周计划 / 回顾统计与流水撤销 / 设置模式持久化 / 手机 390px 五页签无溢出与弹层内边距；报告 `artifacts/verify-report-d41.json`
+- `npm run verify:d43`：0.6.0 验收（dev 服务器）——四页顶栏统一样式与 `/` → `/plan` 导航合并 / 固定可用时间按工作日·节假日配置与持久化 / 设置入口与锚点 / 专注会话（开干加时·休息·继续·完成接力·暂时跳过·结束本轮·可用时间耗尽自动结束）/ 390px 手机四页无横向溢出
 - `npm run verify:apk`：APK 验收（aapt2 包名 / 版本 / minSdk / targetSdk / 应用名与图标密度、包内 assets/public、方形 / 圆形 / 自适应启动器图标、apksigner 验签、zipalign 4 字节对齐）
 - `npm run verify:d20`：桌面欢迎语 / 时段问候 / 日期 / 实时钟面与秒针走针 / 输入条复原 / 无衬线字体 → 助手空态标题 → 新题型（解答 / 主观 / 作文）与作文 [data-word-limit] 校验 → 作答区间距（作文 22 行、主观 7 行）→ 交卷后 AI 判题按钮与待判分 → mock 模型判分后得分与评语 → 打印页作文横线与标签 → 清理测试数据 + 控制台零错误
 - `npm run verify:desktop`：启动打包后的 `VDesk.exe`（默认取 `%TEMP%\vdesk-release\win-unpacked`，可用 `VDESK_EXE` 指定）→ 通过 CDP 断言 file:// 加载构建产物、窗口标题、启动页内联且在首屏后移除、启动耗时（进程启动 → 首屏 < 15s，报告 `meta.timings`）、桌面欢迎语「现在学点啥？」/ 时段问候 / 实时钟面（表盘 + 三针）、侧边导航、今日计划新增与刷新持久化（删除经确认弹层）、设置页与 AI 助手路由、控制台零错误（`artifacts/verify-report-desktop.json`）；`VDESK_BROKEN_TEMP` 可模拟临时目录失效（`artifacts/verify-report-desktop-broken-temp.json`）

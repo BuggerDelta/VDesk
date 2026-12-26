@@ -1,12 +1,11 @@
 /**
  * 计划页（Clockie 式工作台）控制器：合并 StudyDesk 数据与学习会话，
- * 统一封装开始 / 休息 / 离开 / 完成 / 撤销 / 排序 / 加时与弹层状态。
+ * 统一封装开始 / 休息 / 完成 / 结束本轮 / 暂时跳过 / 撤销 / 排序 / 加时与弹层状态。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '@/core/store/toast';
 import {
   addTime,
-  clearTime,
   completeTask,
   progressTask,
   reorderTask,
@@ -16,10 +15,14 @@ import { BREAK_MINUTES } from '@/core/study/constants';
 import { isTemplate } from '@/core/study/recurrence';
 import {
   clearSession,
-  leaveSession,
+  endFocusSession,
+  loadSession,
   resumeWork,
   startBreak,
   startWork,
+  switchFocusTask,
+  tickWork,
+  totalEffectiveMinutes,
 } from '@/core/study/session';
 import { getDirectChildren, isLeafTask } from '@/core/study/taskTree';
 import type { StudyTask, StudyZone } from '@/core/study/types';
@@ -27,7 +30,7 @@ import { formatDuration } from '@/core/study/time';
 import { useStudyDesk } from '@/modules/vdesk/study/useStudyDesk';
 import { useStudySession } from '@/modules/vdesk/study/useStudySession';
 
-export type PlanView = 'workbench' | 'tasks' | 'zones' | 'review' | 'settings';
+export type PlanView = 'workbench' | 'tasks' | 'zones';
 
 export interface TaskDialogState {
   open: boolean;
@@ -42,6 +45,8 @@ export interface AddTimeDialogState {
   /** null = 全体·不限分区 */
   zoneId: string | null;
   startAfter: boolean;
+  /** 指定要开始的任务（从排程/快速开始直接开始时）；null = 按推荐顺序取第一项。 */
+  taskId: string | null;
 }
 
 function errorText(error: unknown): string {
@@ -58,7 +63,10 @@ export function usePlanController() {
   const [taskDialog, setTaskDialog] = useState<TaskDialogState>({
     open: false, task: null, parentId: null, zoneId: null, plannedDate: null,
   });
-  const [addTimeDialog, setAddTimeDialog] = useState<AddTimeDialogState>({ open: false, zoneId: null, startAfter: false });
+  const [addTimeDialog, setAddTimeDialog] = useState<AddTimeDialogState>({ open: false, zoneId: null, startAfter: false, taskId: null });
+  const tickBusyRef = useRef(false);
+  /** 完成当前任务并接力下一项期间为 true，避免旧会话被「任务已完成」的清理效果误删。 */
+  const switchingRef = useRef(false);
 
   /** 所有可执行（未完成、非模板、叶子）任务，按计划排序在前、其余按创建顺序。 */
   const executableTasks = useMemo(() => {
@@ -86,7 +94,17 @@ export function usePlanController() {
   useEffect(() => {
     if (!session) return;
     const task = taskById.get(session.taskId);
-    if (!task || task.status === 'done') void clearSession();
+    if (task && task.status !== 'done') return;
+    if (switchingRef.current) return;
+    let cancelled = false;
+    void (async () => {
+      // 只在持久化会话仍指向这个任务时清理，避免覆盖刚写入的下一项任务会话（异步竞态）。
+      const current = await loadSession();
+      if (!cancelled && current && current.taskId === session.taskId) await clearSession();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [session, taskById]);
 
   const openCreateTask = useCallback((opts?: { zoneId?: string | null; parentId?: string | null; plannedDate?: string | null }) => {
@@ -107,8 +125,8 @@ export function usePlanController() {
     setTaskDialog({ open: false, task: null, parentId: null, zoneId: null, plannedDate: null });
   }, []);
 
-  const openAddTimeDialog = useCallback((opts?: { zoneId?: string | null; startAfter?: boolean }) => {
-    setAddTimeDialog({ open: true, zoneId: opts?.zoneId ?? null, startAfter: opts?.startAfter ?? false });
+  const openAddTimeDialog = useCallback((opts?: { zoneId?: string | null; startAfter?: boolean; taskId?: string | null }) => {
+    setAddTimeDialog({ open: true, zoneId: opts?.zoneId ?? null, startAfter: opts?.startAfter ?? false, taskId: opts?.taskId ?? null });
   }, []);
 
   const closeAddTimeDialog = useCallback(() => {
@@ -124,6 +142,37 @@ export function usePlanController() {
       toast.error(errorText(error));
     }
   }, []);
+
+  /** 专注心跳：每满一分钟结算一次进度；今日有效可用时间（固定额度与当前可用时间取大后汇总）耗尽时自动结束本轮专注。 */
+  useEffect(() => {
+    if (!session || session.phase !== 'working') return;
+    let cancelled = false;
+    const timer = window.setInterval(() => {
+      if (cancelled || tickBusyRef.current) return;
+      const now = Date.now();
+      const elapsed = session.workMs + Math.max(0, now - (session.segmentStartedAt ?? now));
+      if (elapsed < 60000) return;
+      tickBusyRef.current = true;
+      void (async () => {
+        try {
+          const { session: next } = await tickWork(session, now);
+          const remaining = await totalEffectiveMinutes(now);
+          if (remaining <= 0) {
+            await endFocusSession(next, now);
+            toast.success('当前可用时间已用完，本轮专注结束');
+          }
+        } catch {
+          // 下一个心跳周期重试
+        } finally {
+          tickBusyRef.current = false;
+        }
+      })();
+    }, 1000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [session]);
 
   const handleStart = useCallback(async (task: StudyTask) => {
     try {
@@ -145,19 +194,35 @@ export function usePlanController() {
   }, []);
 
   const handleComplete = useCallback(async (task: StudyTask) => {
+    switchingRef.current = true;
     try {
-      if (session && session.taskId === task.id) await startBreak(session);
-      const ok = await completeTask(task.id);
-      if (ok) {
-        if (session && session.taskId === task.id) await clearSession();
-        toast.success(`已完成「${task.title}」`, { action: { label: '撤销', onClick: () => void handleUndo() } });
-      } else {
+      const active = !!session && session.taskId === task.id;
+      const now = Date.now();
+      if (active && session) await tickWork(session, now);
+      const ok = await completeTask(task.id, active ? 0 : undefined, now);
+      if (!ok) {
         toast.info('这个任务还有未完成的子任务');
+        return;
+      }
+      if (active) {
+        const remaining = await totalEffectiveMinutes(now);
+        const next = executableTasks.find((item) => item.id !== task.id);
+        if (remaining > 0 && next) {
+          await startWork(next.id, next.title, now);
+          toast.success(`已完成「${task.title}」，继续下一项「${next.title}」`, { action: { label: '撤销', onClick: () => void handleUndo() } });
+        } else {
+          await clearSession();
+          toast.success(remaining <= 0 ? `已完成「${task.title}」，可用时间已用完，本轮专注结束` : `已完成「${task.title}」，没有下一项任务，本轮专注结束`, { action: { label: '撤销', onClick: () => void handleUndo() } });
+        }
+      } else {
+        toast.success(`已完成「${task.title}」`, { action: { label: '撤销', onClick: () => void handleUndo() } });
       }
     } catch (error) {
       toast.error(errorText(error));
+    } finally {
+      switchingRef.current = false;
     }
-  }, [session, handleUndo]);
+  }, [session, executableTasks, handleUndo]);
 
   const handleBreak = useCallback(async () => {
     if (!session) return;
@@ -179,23 +244,34 @@ export function usePlanController() {
     }
   }, [session]);
 
-  const handleLeave = useCallback(async () => {
+  /** 结束本轮专注：结算整分钟并结束会话，保留剩余可用时间。 */
+  const handleEndFocus = useCallback(async () => {
+    if (!session) return;
     try {
-      if (session) {
-        const result = await leaveSession(session);
-        const text = result.loggedMinutes > 0
-          ? `已离开，记录 ${formatDuration(result.loggedMinutes)} 并清空当前可用时间`
-          : '已离开并清空当前可用时间';
-        toast.success(text, { action: { label: '撤销', onClick: () => void handleUndo() } });
-      } else {
-        const cleared = await clearTime('all');
-        if (cleared) toast.success('已清空当前可用时间', { action: { label: '撤销', onClick: () => void handleUndo() } });
-        else toast.info('当前没有可用时间需要清空');
-      }
+      const { loggedMinutes } = await endFocusSession(session);
+      toast.success(loggedMinutes > 0 ? `已结束本轮专注，记录 ${formatDuration(loggedMinutes)} 分钟` : '已结束本轮专注', { action: { label: '撤销', onClick: () => void handleUndo() } });
     } catch (error) {
       toast.error(errorText(error));
     }
   }, [session, handleUndo]);
+
+  /** 暂时跳过：立即切到可执行队列里的下一项任务（排在当前任务之后），继续专注计时。 */
+  const handleSkipTask = useCallback(async () => {
+    if (!session) return;
+    try {
+      const index = executableTasks.findIndex((task) => task.id === session.taskId);
+      const ordered = index >= 0 ? [...executableTasks.slice(index + 1), ...executableTasks.slice(0, index)] : executableTasks;
+      const next = ordered.find((task) => task.id !== session.taskId);
+      if (!next) {
+        toast.info('没有可以切换的下一项任务');
+        return;
+      }
+      await switchFocusTask(session, next);
+      toast.success(`已暂时跳过「${session.title}」，切换到「${next.title}」`);
+    } catch (error) {
+      toast.error(errorText(error));
+    }
+  }, [session, executableTasks]);
 
   /** 工作台「开干！」：有任务时打开加时弹层并准备开始第一件要做的事；没任务时引导新建。 */
   const handleStartFlow = useCallback(() => {
@@ -215,7 +291,7 @@ export function usePlanController() {
       toast.success(`已加入 ${formatDuration(minutes)} 可用时间`);
       setAddTimeDialog((prev) => ({ ...prev, open: false }));
       if (startAfter) {
-        const focus = executableTasks[0];
+        const focus = (addTimeDialog.taskId ? executableTasks.find((task) => task.id === addTimeDialog.taskId) : undefined) ?? executableTasks[0];
         if (focus) {
           await startWork(focus.id, focus.title);
           toast.success(`开始专注「${focus.title}」`);
@@ -228,7 +304,7 @@ export function usePlanController() {
     } catch (error) {
       toast.error(errorText(error));
     }
-  }, [executableTasks, openCreateTask, todayKey]);
+  }, [addTimeDialog.taskId, executableTasks, openCreateTask, todayKey]);
 
   /** 同级上下移动（按钮辅助拖拽）：返回是否移动。 */
   const moveSibling = useCallback(async (taskId: string, direction: 'up' | 'down') => {
@@ -254,16 +330,13 @@ export function usePlanController() {
     }
   }, []);
 
-  const handleOpenSettings = useCallback(() => setView('settings'), []);
-
   return {
     desk, session, sessionNow, view, setView,
     executableTasks, taskById, zoneById,
     taskDialog, openCreateTask, openEditTask, closeTaskDialog,
     addTimeDialog, openAddTimeDialog, closeAddTimeDialog, confirmAddTime,
     handleUndo, handleStart, handleStartFlow, handleProgress, handleComplete,
-    handleBreak, handleResume, handleLeave, moveSibling, dropBefore,
-    handleOpenSettings,
+    handleBreak, handleResume, handleEndFocus, handleSkipTask, moveSibling, dropBefore,
   };
 }
 

@@ -6,6 +6,9 @@ import { db } from '@/core/db/schema';
 import type { StudySession } from './types';
 import { BREAK_MINUTES } from './constants';
 import { progressTask, clearTime } from './repo';
+import { computeAllCapacities, createEmptyUsage } from './capacity';
+import { readPrefsFromRow } from './repo';
+import { logicalDayKey } from './time';
 
 export const SESSION_KEY = 'study.session';
 
@@ -96,12 +99,62 @@ export async function startBreak(session: StudySession, now: number = Date.now()
   return next;
 }
 
-/** 离开：结算整分钟、清空当前可用时间（可撤销）并结束会话。 */
+/** 离开：结算整分钟、清空当前可用时间（可撤销）并结束会话（保留给旧数据/兼容调用，界面不再提供入口）。 */
 export async function leaveSession(session: StudySession, now: number = Date.now()): Promise<{ loggedMinutes: number; cleared: boolean }> {
   const { loggedMinutes } = await settleMinutes(session, now);
   const cleared = await clearTime('all', now);
   await clearSession();
   return { loggedMinutes, cleared };
+}
+
+/** 导出结算：把当前累计整分钟写入任务进度并返回剩余毫秒，供完成当前任务 / 结束本轮专注 / 切换任务前调用。 */
+export async function settleWork(session: StudySession, now: number = Date.now()): Promise<{ remainingMs: number; loggedMinutes: number }> {
+  return settleMinutes(session, now);
+}
+
+/** 定时心跳结算：累计满整分钟写进度并保留余数毫秒；不足一分钟也刷新段起点，避免长时间累计精度漂移。 */
+export async function tickWork(session: StudySession, now: number = Date.now()): Promise<{ session: StudySession; loggedMinutes: number }> {
+  if (session.phase !== 'working') return { session, loggedMinutes: 0 };
+  const { remainingMs, loggedMinutes } = await settleMinutes(session, now);
+  const next: StudySession = {
+    ...session,
+    workMs: remainingMs,
+    segmentStartedAt: now,
+    updatedAt: now,
+  };
+  await saveSession(next);
+  return { session: next, loggedMinutes };
+}
+
+/** 结束本轮专注：结算整分钟、保留当前可用时间并结束会话（不清空额度）。 */
+export async function endFocusSession(session: StudySession, now: number = Date.now()): Promise<{ loggedMinutes: number }> {
+  const { loggedMinutes } = await tickWork(session, now);
+  await clearSession();
+  return { loggedMinutes };
+}
+
+/** 切换到下一项任务：结算当前任务整分钟，并立即为下一项任务开始新的专注段。 */
+export async function switchFocusTask(session: StudySession, nextTask: { id: string; title: string }, now: number = Date.now()): Promise<{ session: StudySession; loggedMinutes: number }> {
+  const { loggedMinutes } = await tickWork(session, now);
+  const next = await startWork(nextTask.id, nextTask.title, now);
+  return { session: next, loggedMinutes };
+}
+
+/** 读取今日所有分区的有效可用时间之和（固定额度和当前可用时间取较大值后逐分区相加）。 */
+export async function totalEffectiveMinutes(now: number = Date.now()): Promise<number> {
+  const dayKey = logicalDayKey(now);
+  const [zones, windows, usageRow, prefsRow] = await Promise.all([
+    db.studyZones.toArray(),
+    db.studyWindows.toArray(),
+    db.studyUsage.get(dayKey),
+    db.kv.get('study.prefs'),
+  ]);
+  const prefs = readPrefsFromRow(prefsRow);
+  const usage = usageRow ?? createEmptyUsage(dayKey);
+  const { byZone } = computeAllCapacities(zones, prefs.calendar, dayKey, windows, usage);
+  let total = 0;
+  for (const cap of byZone.values()) total += cap.effectiveMinutes;
+  return total;
 }
 
 /** 当前会话累计的专注毫秒数（实时）。 */

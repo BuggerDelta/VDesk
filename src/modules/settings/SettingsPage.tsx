@@ -1,6 +1,7 @@
 // 设置页（D8）：AI 模型配置 + 测试连接；数据与备份（D10）导出 / 导入；外观与主题（D11）。
 // 0.3.3 起 AI 区块改为多模型列表管理，具体交互见 ./AiModelsSection.tsx。
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CalendarDays, Cpu, Database, Download, History, Loader2, PackageOpen, Palette, RotateCcw, ShieldCheck, Upload, type LucideIcon } from 'lucide-react'
 import clsx from 'clsx'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -477,7 +478,37 @@ const SETTINGS_TABS: Array<{ tab: SettingsTab; label: string; icon: LucideIcon }
 export function SettingsPage() {
   // 操作日志刷新 key：模型 / 设置保存后让日志区块重新读取（保持原行为）
   const [logRefreshKey, setLogRefreshKey] = useState(0)
-  const [tab, setTab] = useState<SettingsTab>('model')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const sectionParam = searchParams.get('section') ?? ''
+  const urlTab: SettingsTab | null = SETTINGS_TABS.some((item) => item.tab === tabParam) ? (tabParam as SettingsTab) : null
+  const [tab, setTab] = useState<SettingsTab>(urlTab ?? 'model')
+
+  // 外部链接 / 计划页跳转：/settings?tab=study&section=study-fixed 同步页签
+  useEffect(() => {
+    if (urlTab && urlTab !== tab) {
+      setTab(urlTab)
+      setLogRefreshKey((key) => key + 1)
+    } else if (!urlTab && tab !== 'model') {
+      setTab('model')
+      setLogRefreshKey((key) => key + 1)
+    }
+  }, [urlTab, tab])
+
+  // 跳转到对应设置区块（等待目标页签渲染完成后滚动）
+  useEffect(() => {
+    if (!sectionParam) return
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById('settings-' + sectionParam) ?? document.getElementById(sectionParam)
+      el?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    }, 140)
+    return () => window.clearTimeout(timer)
+  }, [tab, sectionParam])
+
+  const selectTab = useCallback((next: SettingsTab) => {
+    setTab(next)
+    setSearchParams({ tab: next }, { replace: true })
+  }, [setSearchParams])
 
   return (
     <div data-ai-settings className="mx-auto max-w-[860px] px-4 py-5 md:px-8 md:py-8">
@@ -499,7 +530,7 @@ export function SettingsPage() {
               aria-selected={active}
               aria-controls={'settings-panel-' + item.tab}
               data-settings-tab={item.tab}
-              onClick={() => setTab(item.tab)}
+              onClick={() => selectTab(item.tab)}
               className={clsx(
                 'inline-flex items-center gap-1.5 rounded-ctrl px-3 py-1.5 text-sm transition focus-ring',
                 active ? 'bg-accentsoft font-medium text-accent' : 'text-muted hover:bg-paper hover:text-ink',

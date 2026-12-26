@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { BookX, Check, ChevronLeft, ChevronRight, Clock, FileText, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Modal } from '@/components/common/Modal'
+import { useNavigate } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { toast } from '@/core/store/toast'
 import {
@@ -96,7 +97,7 @@ export function ZonePanel({ zones, capacities, globalRemaining, dayType }: ZoneP
             <Clock className="h-4 w-4 text-accent" /> 可用时间
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-muted">
-            今天是{dayLabelText}。固定额度每天自动恢复；当前可用池是你此刻能用的额外时间，用一点少一点，离开时会自动还回去。
+            今天是{dayLabelText}。固定额度每天自动恢复；当前可用池是你此刻能用的额外时间，用一点少一点，结束时只结束计时、不会清空已添加的可用时间。
           </p>
         </div>
         <button type="button" onClick={() => openEditor('new')} className="inline-flex shrink-0 items-center gap-1 rounded-ctrl border border-line px-2.5 py-1.5 text-xs text-muted hover:border-accent hover:text-accent">
@@ -114,7 +115,7 @@ export function ZonePanel({ zones, capacities, globalRemaining, dayType }: ZoneP
             {START_TIME_OPTIONS.map((m) => (
               <button key={m} type="button" data-study-add-global={m} onClick={() => void guard(() => addTime(null, m), `已增加 ${m} 分钟公共时间`)} className="rounded-ctrl border border-line bg-surface px-2 py-1 text-xs text-ink hover:border-accent hover:text-accent">+{m}</button>
             ))}
-            <button type="button" onClick={() => void guard(() => clearTime('all'), '已离开并清空当前可用时间')} className="rounded-ctrl border border-line bg-surface px-2 py-1 text-xs text-muted hover:border-danger hover:text-danger">离开</button>
+            <button type="button" data-study-clear-global onClick={() => void guard(() => clearTime('all'), '已清空当前可用时间')} className="rounded-ctrl border border-line bg-surface px-2 py-1 text-xs text-muted hover:border-danger hover:text-danger">清空</button>
           </div>
         </div>
       </div>
@@ -234,6 +235,7 @@ export interface WeeklyPlanProps {
 }
 
 export function WeeklyPlan({ tasks, zones, todayKey, calendar, onEdit, onAddForDay }: WeeklyPlanProps) {
+  const navigate = useNavigate()
   const [offset, setOffset] = useState(0)
   const zoneById = useMemo(() => new Map(zones.map((z) => [z.id, z])), [zones])
   const weekDays = useMemo(() => {
@@ -266,6 +268,7 @@ export function WeeklyPlan({ tasks, zones, todayKey, calendar, onEdit, onAddForD
           <p className="mt-1 text-xs text-muted">这一周要做的事一目了然。点击任务可以调整安排日期；没有写日期的任务会按截止时间落到对应日期。</p>
         </div>
         <div className="flex items-center gap-1.5">
+          <button type="button" data-study-week-settings onClick={() => navigate('/settings?tab=study&section=study-calendar')} className="hidden rounded-ctrl border border-line px-3 py-1.5 text-xs text-muted hover:border-accent hover:text-accent sm:inline-flex">工作日 / 节假日设置</button>
           <button type="button" onClick={() => setOffset((v) => v - 1)} className="rounded-ctrl border border-line p-1.5 text-muted hover:border-accent hover:text-accent" aria-label="上一周"><ChevronLeft className="h-4 w-4" /></button>
           <button type="button" onClick={() => setOffset(0)} className="rounded-ctrl border border-line px-3 py-1.5 text-xs font-medium text-ink hover:border-accent hover:text-accent">{offset === 0 ? '本周' : '回到本周'}</button>
           <button type="button" onClick={() => setOffset((v) => v + 1)} className="rounded-ctrl border border-line p-1.5 text-muted hover:border-accent hover:text-accent" aria-label="下一周"><ChevronRight className="h-4 w-4" /></button>

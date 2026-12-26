@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, CalendarRange, Target, FolderOpen, FileText, BookX, Menu, NotebookPen, MessageSquare, Search, Settings, Library, type LucideIcon,
+  CalendarRange, Target, FolderOpen, FileText, BookX, Menu, NotebookPen, MessageSquare, Search, Settings, Library, type LucideIcon,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { SideDrawer } from '@/components/common/SideDrawer'
@@ -9,7 +9,7 @@ import { ToastHost } from '@/components/common/ToastHost'
 import { GlobalSearch } from '@/components/search/GlobalSearch'
 import { subscribeAssistant } from '@/core/ai'
 
-type MobileTab = 'desktop' | 'plan' | 'goals' | 'resource' | 'paper' | 'bank' | 'wrong' | 'note' | 'assistant'
+type MobileTab = 'plan' | 'goals' | 'resource' | 'paper' | 'bank' | 'wrong' | 'note' | 'assistant'
 
 interface NavItem {
   to: string
@@ -22,7 +22,6 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { to: '/', label: '桌面', icon: LayoutDashboard, end: true, tab: 'desktop' },
   { to: '/plan', label: '计划', icon: CalendarRange, tab: 'plan' },
   { to: '/goals', label: '目标', icon: Target, tab: 'goals' },
   { to: '/resource', label: '资料夹', icon: FolderOpen, tab: 'resource' },

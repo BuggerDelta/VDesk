@@ -147,41 +147,35 @@ async function main() {
   page.on('pageerror', (e) => pageErrors.push({ message: e.message }))
 
   await gotoHash('/')
-  await page.waitForSelector('[data-desk-welcome]', { timeout: 30000 })
+  await page.waitForSelector('[data-workbench]', { timeout: 30000 })
   const todayKey = await dbEval(async () => { const t = await import('/src/core/study/time.ts'); return t.logicalDayKey(Date.now()) })
   meta.todayKey = todayKey
 
   // ---------------------------------------------------------------- A
-  await step('A 首页欢迎与结构', async () => {
-    const welcome = ((await page.textContent('[data-desk-welcome]')) || '').trim()
-    check('A', '欢迎语为「Welcome Back, VLearners!」', welcome === 'Welcome Back, VLearners!', welcome)
-    const greetingText = ((await page.textContent('[data-desk-greeting]')) || '').trim()
-    const dateText = ((await page.textContent('[data-desk-date]')) || '').trim()
-    check('A', '问候语与日期存在', /同学/.test(greetingText) && /\d{4} 年 \d{1,2} 月 \d{1,2} 日/.test(dateText), { greetingText, dateText })
-    const clockA = (await page.textContent('[data-desk-clock-value]')) || ''
-    await page.waitForTimeout(1300)
-    const clockB = (await page.textContent('[data-desk-clock-value]')) || ''
-    check('A', '时钟每秒走动（HH:mm:ss）', /^\d{2}:\d{2}:\d{2}$/.test(clockA) && clockA !== clockB, { clockA, clockB })
-    const body = await page.evaluate(() => document.body.innerText || '')
-    check('A', '旧快捷功能区已移除（不再显示「学习概览 / 今日计划」磁贴）', !body.includes('学习概览'), '')
-    const homeSections = await page.evaluate(() => ['[data-study-hero]', '[data-study-today-summary]', '[data-plan-section]', '[data-study-maybe-section]'].map((s) => [s, !!document.querySelector(s)]))
-    check('A', '首页包含开干 Hero / 今日概况 / 今日计划 / 还可以干', homeSections.every((s) => s[1]), homeSections)
-    const homeOnly = await page.evaluate(() => ['[data-study-time-section]', '[data-study-week-section]', '[data-study-new-task]', '[data-plan-page]'].map((s) => [s, !!document.querySelector(s)]))
-    check('A', '首页不再包含时间配置 / 每周计划 / 旧新建任务按钮 / 计划页容器', homeOnly.every((s) => !s[1]), homeOnly)
-    check('A', '首页右上角不再有「新建任务 / 新建资料 / 新建试卷」按钮', (await page.locator('button', { hasText: '新建资料' }).count()) === 0 && (await page.locator('button', { hasText: '新建试卷' }).count()) === 0 && (await page.locator('button', { hasText: '新建任务' }).count()) === 0, '')
-    check('A', '首页已去掉一句话指挥 AI 输入条', (await page.locator('input[placeholder*="一句话指挥 AI"]').count()) === 0, '')
-    await shot('01-home', '新首页「Welcome Back, VLearners!」')
-    await gotoHash('/plan')
-    await page.waitForSelector('[data-plan-page]', { timeout: 15000 })
-    const planSections = await page.evaluate(() => ['[data-plan-page]', '[data-workbench]', '[data-workbench-hero]', '[data-workbench-zones]', '[data-workbench-timeline]', '[data-plan-new-task]', '[data-plan-nav="workbench"]'].map((s) => [s, !!document.querySelector(s)]))
-    check('A', '计划页为 Clockie 工作台：顶栏新建任务 + 侧边导航 + Hero/分区/今日排程', planSections.every((s) => s[1]), planSections)
-    const views = { tasks: '[data-plan-tasks-view]', zones: '[data-plan-zones-view]', review: '[data-plan-review]', settings: '[data-plan-settings-view]', workbench: '[data-workbench]' }
+  await step('A 统一工作台：登录即计划页（D43 合并）', async () => {
+    const structure = await page.evaluate(() => ['[data-plan-page]', '[data-workbench]', '[data-workbench-hero]', '[data-workbench-zones]', '[data-workbench-timeline]', '[data-plan-section]', '[data-study-maybe-section]', '[data-study-goals]'].map((s) => [s, !!document.querySelector(s)]))
+    check('A', '访问 / 进入统一工作台：Hero / 分区概览 / 今日排程 / 今日计划 / 还可以干 / 钉选目标', structure.every((s) => s[1]), structure)
+    const removed = await page.evaluate(() => ['[data-study-time-section]', '[data-study-week-section]', '[data-desk-welcome]', '[data-study-hero]'].map((s) => [s, !!document.querySelector(s)]))
+    check('A', '旧登录首页 / 旧 Hero 已移除，分区时间与每周计划不在工作台默认视图', removed.every((s) => !s[1]), removed)
+    check('A', '工作台无 AI 指令输入条与右上角新建资料/新建试卷按钮', (await page.locator('input[placeholder*="一句话指挥 AI"]').count()) === 0 && (await page.locator('button', { hasText: '新建资料' }).count()) === 0 && (await page.locator('button', { hasText: '新建试卷' }).count()) === 0, '')
+    const heroTitle = ((await page.textContent('[data-workbench-title]')) || '').trim()
+    check('A', '未开始时 Hero 标题为「准备开始专注」且无「离开」按钮', heroTitle.includes('准备开始专注') && (await page.locator('[data-plan-leave]').count()) === 0, heroTitle)
+    await shot('01-home', '统一工作台（主界面 = 计划页）')
+
+    const views = { tasks: '[data-plan-tasks-view]', zones: '[data-plan-zones-view]', workbench: '[data-workbench]' }
     const seenViews = {}
     for (const [key, sel] of Object.entries(views)) { await clickPlanTab(key); seenViews[key] = (await page.locator(sel).count()) > 0 }
-    check('A', '计划页五个页签（工作台 / 任务 / 分区 / 回顾 / 设置）均可切换', Object.values(seenViews).every(Boolean), seenViews)
-    await shot('01b-plan', '计划页（Clockie 工作台）')
-    await gotoHash('/')
-    await page.waitForSelector('[data-desk-welcome]', { timeout: 15000 })
+    check('A', '计划页三个页签（工作台 / 任务 / 分区）均可切换，无「回顾」页签', Object.values(seenViews).every(Boolean) && (await page.locator('[data-plan-tab="review"]').count()) === 0, seenViews)
+    const navKeys = await page.locator('[data-plan-nav]').evaluateAll((els) => els.map((el) => el.getAttribute('data-plan-nav')))
+    check('A', '侧栏导航为 工作台 / 任务 / 分区 / 学习设置（无回顾）', ['workbench', 'tasks', 'zones', 'settings'].every((k) => navKeys.indexOf(k) >= 0) && navKeys.indexOf('review') < 0, navKeys)
+    await page.locator('[data-plan-settings-link]:visible').first().click()
+    await page.waitForSelector('[data-study-settings-section]', { timeout: 15000 })
+    await page.waitForTimeout(400)
+    const settingsInfo = await page.evaluate(() => ({ hash: location.hash, selected: document.querySelector('[data-settings-tab="study"]')?.getAttribute('aria-selected'), fixed: document.querySelectorAll('[data-study-fixed-zone]').length }))
+    check('A', '计划页「设置」跳转到设置页学习规划分页，且含每分区固定可用时间', settingsInfo.hash.indexOf('tab=study') >= 0 && settingsInfo.selected === 'true' && settingsInfo.fixed >= 2, settingsInfo)
+    await gotoHash('/plan')
+    await page.waitForSelector('[data-plan-page]', { timeout: 15000 })
+    await page.waitForTimeout(300)
     await page.keyboard.press('Control+j')
     await page.waitForFunction(() => location.hash.indexOf('/assistant') >= 0, null, { timeout: 10000 })
     check('A', 'Ctrl+J 仍可跳转到 AI 助手页', (await page.evaluate(() => location.hash)).indexOf('/assistant') >= 0, await page.evaluate(() => location.hash))
@@ -220,7 +214,7 @@ async function main() {
     check('B', '完成进度计数更新', progressBefore.trim() !== progressAfter.trim(), { before: progressBefore.trim(), after: progressAfter.trim() })
     const doneDb = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const row = (await db.studyTasks.toArray()).find((x) => x.title === 'd38 快速任务'); return { status: row && row.status, doneAt: row && row.doneAt } })
     check('B', '数据库任务状态变为 done', doneDb.status === 'done' && !!doneDb.doneAt, doneDb)
-    await page.locator('[data-study-undo]').first().click()
+    await page.locator('[data-workbench-undo]').first().click()
     await page.waitForFunction(() => { const el = document.querySelector('[data-study-done-today]'); return !el || !el.innerText.includes('d38 快速任务') }, null, { timeout: 10000 })
     check('B', '撤销后任务恢复待办', (await page.locator('[data-plan-item]', { hasText: 'd38 快速任务' }).count()) === 1 && (await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const row = (await db.studyTasks.toArray()).find((x) => x.title === 'd38 快速任务'); return row && row.status })) === 'todo', '')
     // 编辑
@@ -354,15 +348,18 @@ async function main() {
     await page.waitForTimeout(500)
     const multiPlan = await studyPlanStats()
     check('D', '多项并进模式：时间排程中多项任务同时获得时间建议（≥2）', multiPlan.scheduled.length >= 2, multiPlan)
-    await clickPlanTab('settings')
-    await page.waitForSelector('[data-study-mode-option="multi"]', { timeout: 10000 })
-    const planModePressed = await page.getAttribute('[data-study-mode-option="multi"]', 'aria-pressed')
-    check('D', '计划页「设置与备份」同步为「多项并进」', planModePressed === 'true', planModePressed)
-    await gotoHash('/')
-    await page.waitForSelector('[data-study-today-summary]', { timeout: 15000 })
+    await page.locator('[data-plan-settings-link]:visible').first().click()
+    await page.waitForSelector('[data-study-mode-option="multi"]', { timeout: 15000 })
     await page.waitForTimeout(400)
-    const summaryText = await page.locator('[data-study-today-summary]').innerText()
-    check('D', '自定义日期覆盖生效：首页今日概况显示「今天是工作日」', summaryText.includes('今天是工作日') && summaryText.includes('并进模式'), summaryText.slice(0, 120))
+    const planModePressed = await page.getAttribute('[data-study-mode-option="multi"]', 'aria-pressed')
+    check('D', '设置页学习规划同步为「多项并进」（aria-pressed=true）', planModePressed === 'true', planModePressed)
+    await gotoHash('/plan')
+    await page.waitForSelector('[data-plan-page]', { timeout: 15000 })
+    await clickPlanTab('zones')
+    await page.waitForSelector('[data-study-time-section]', { timeout: 15000 })
+    await page.waitForTimeout(400)
+    const zonesText = await page.locator('[data-study-time-section]').innerText()
+    check('D', '自定义日期覆盖生效：分区与时间视图显示「今天是工作日」', zonesText.includes('今天是工作日'), zonesText.slice(0, 120))
   })
 
   // ---------------------------------------------------------------- C
@@ -398,13 +395,13 @@ async function main() {
     const globalAfterClear = parseDuration(await page.textContent('[data-study-global-remaining]'))
     check('C', '清空学习分区当前池：专属窗口清零，只剩公共池 15 分钟', poolAfterClear === 15 && globalAfterClear === 15 && effAfterClear === 120, { poolAfterClear, globalAfterClear, effAfterClear })
     // 离开：清空全部
-    await page.locator('[data-study-global-pool] button', { hasText: '离开' }).click()
+    await page.locator('[data-study-clear-global]').click()
     await page.waitForTimeout(600)
     const globalAfterLeave = parseDuration(await page.textContent('[data-study-global-remaining]'))
     const effAfterLeave = parseDuration(await zoneStudy.locator('[data-study-zone-effective]').innerText())
     const poolAfterLeave = poolOf(await zoneStudy.innerText())
     const windows = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const rows = await db.studyWindows.toArray(); const events = await db.studyEvents.toArray(); return { remain: rows.map((w) => w.remainMinutes), cleared: rows.map((w) => w.clearedMinutes), hasLeave: events.some((e) => e.kind === 'leave') } })
-    check('C', '离开：公共池与分区当前池清零、回到固定额度 120、窗口剩余全部为 0 且记录 leave 事件', globalAfterLeave === 0 && poolAfterLeave === 0 && effAfterLeave === 120 && windows.remain.every((n) => n === 0) && windows.hasLeave, { globalAfterLeave, poolAfterLeave, effAfterLeave, windows })
+    check('C', '清空全部（原离开）：公共池与分区当前池清零、回到固定额度 120、窗口剩余全部为 0 且记录清空事件', globalAfterLeave === 0 && poolAfterLeave === 0 && effAfterLeave === 120 && windows.remain.every((n) => n === 0) && windows.hasLeave, { globalAfterLeave, poolAfterLeave, effAfterLeave, windows })
     // 新建分区
     await page.locator('[data-study-time-section] button', { hasText: '分区' }).first().click()
     await page.waitForSelector('[role="dialog"] [data-study-zone-name]', { timeout: 10000 })
@@ -440,7 +437,7 @@ async function main() {
   // ---------------------------------------------------------------- E / F
   await step('E/F 示例数据、还可以干、加入计划（首页 / 试卷 / 笔记 / 错题）', async () => {
     await gotoHash('/')
-    await page.waitForSelector('[data-desk-welcome]', { timeout: 15000 })
+    await page.waitForSelector('[data-workbench]', { timeout: 15000 })
     await page.click('[data-demo-desktop-load]')
     await page.waitForFunction(() => !document.querySelector('[data-demo-desktop-load]'), null, { timeout: 30000 })
     await page.waitForTimeout(600)

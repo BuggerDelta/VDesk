@@ -1,7 +1,6 @@
 import { createHashRouter, Navigate } from 'react-router-dom'
 import { App } from '@/app/App'
 import { RouteErrorPage } from '@/app/CrashFallback'
-import { VDeskPage } from '@/modules/vdesk/VDeskPage'
 import { ResourcePage } from '@/modules/resource/ResourcePage'
 import { PaperPage } from '@/modules/paper/PaperPage'
 import { BankPage } from '@/modules/bank/BankPage'
@@ -27,7 +26,7 @@ export const router = createHashRouter([
     element: <App />,
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <VDeskPage /> },
+      { index: true, element: <Navigate to="/plan" replace /> },
       { path: 'plan', element: <PlanPage /> },
       { path: 'goals', element: <GoalsPage /> },
       { path: 'resource', element: <ResourcePage /> },

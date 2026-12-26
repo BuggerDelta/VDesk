@@ -129,45 +129,33 @@ async function main() {
   page.on('pageerror', (e) => pageErrors.push({ message: e.message }))
 
   await gotoHash('/')
-  await page.waitForSelector('[data-desk-welcome]', { timeout: 30000 })
+  await page.waitForSelector('[data-workbench]', { timeout: 30000 })
   const dates = await dbEval(async () => { const t = await import('/src/core/study/time.ts'); const k = t.logicalDayKey(Date.now()); return { todayKey: k, plus10: t.shiftDayKey(k, 10), plus5: t.shiftDayKey(k, 5) } })
   meta.dates = dates
   const todayKey = dates.todayKey
 
   // ---------------------------------------------------------------- A
-  await step('A 首页改版：左大时钟 / 欢迎语 / 去掉 AI 栏与右上按钮', async () => {
-    const welcome = ((await page.textContent('[data-desk-welcome]')) || '').trim()
-    check('A', '欢迎语为「Welcome Back, VLearners!」', welcome === 'Welcome Back, VLearners!', welcome)
-    const greetingText = ((await page.textContent('[data-desk-greeting]')) || '').trim()
-    const dateText = ((await page.textContent('[data-desk-date]')) || '').trim()
-    check('A', '问候语与日期存在', greetingText.length > 0 && /\d{4} 年 \d{1,2} 月 \d{1,2} 日/.test(dateText), { greetingText, dateText })
-    const clockInfo = await page.evaluate(() => { const el = document.querySelector('[data-desk-clock]'); const svg = el ? el.querySelector('svg') : null; return { width: el ? el.getBoundingClientRect().width : 0, svgWidth: svg ? svg.getBoundingClientRect().width : 0 } })
-    check('A', '首页左侧大时钟尺寸 ≥ 100px（桌面）', clockInfo.width >= 100 && clockInfo.svgWidth >= 100, clockInfo)
-    const clockA = (await page.textContent('[data-desk-clock-value]')) || ''
-    await page.waitForTimeout(1300)
-    const clockB = (await page.textContent('[data-desk-clock-value]')) || ''
-    check('A', '时钟每秒走动（HH:mm:ss）', /^\d{2}:\d{2}:\d{2}$/.test(clockA) && clockA !== clockB, { clockA, clockB })
-    const aiInput = await page.locator('input[placeholder*="一句话指挥 AI"]').count()
-    const body = await page.evaluate(() => document.body.innerText || '')
-    check('A', '一句话指挥 AI 输入条已移除', aiInput === 0 && !body.includes('一句话指挥 AI'), { aiInput })
-    const rightBtns = await page.evaluate(() => ({ newTask: document.querySelectorAll('header [data-study-new-task]').length, newFolder: Array.from(document.querySelectorAll('header button')).filter((b) => /新建资料|新建试卷|新建任务/.test(b.innerText || '')).length }))
-    check('A', '右上角新建任务 / 新建资料 / 新建试卷按钮已移除', rightBtns.newTask === 0 && rightBtns.newFolder === 0 && !body.includes('新建资料'), rightBtns)
+  await step('A 统一工作台：登录即计划页（主界面与计划合并）', async () => {
+    const url = page.url()
+    check('A', '访问 / 重定向到计划工作台', url.indexOf('#/plan') >= 0, url)
     const structure = await page.evaluate(() => ({
-      hero: !!document.querySelector('[data-study-hero]'), summary: !!document.querySelector('[data-study-today-summary]'),
-      plan: !!document.querySelector('[data-plan-section]'), maybe: !!document.querySelector('[data-study-maybe-section]'),
-      goals: !!document.querySelector('[data-study-goals]'),
+      page: !!document.querySelector('[data-plan-page]'), workbench: !!document.querySelector('[data-workbench]'),
+      hero: !!document.querySelector('[data-workbench-hero]'), zones: !!document.querySelector('[data-workbench-zones]'),
+      timeline: !!document.querySelector('[data-workbench-timeline]'), plan: !!document.querySelector('[data-plan-section]'),
+      maybe: !!document.querySelector('[data-study-maybe-section]'), goals: !!document.querySelector('[data-study-goals]'),
       time: !!document.querySelector('[data-study-time-section]'), week: !!document.querySelector('[data-study-week-section]'),
-      oldTiles: (document.body.innerText || '').includes('学习概览'),
+      oldLogin: !!document.querySelector('[data-desk-welcome]'), oldHero: !!document.querySelector('[data-study-hero]'),
+      aiInput: !!document.querySelector('input[placeholder*="一句话指挥 AI"]'),
     }))
-    check('A', '首页保留推荐 / 今日概况 / 今日计划 / 还可以干 / 钉选目标区', structure.hero && structure.summary && structure.plan && structure.maybe && structure.goals, structure)
-    check('A', '可用时间与每周计划已移出首页；旧快捷磁贴已移除', !structure.time && !structure.week && !structure.oldTiles, structure)
-    const emptyGoal = await page.locator('[data-study-goal-empty]').count()
-    check('A', '尚无钉选目标时显示空态', emptyGoal > 0, emptyGoal)
-    await shot('01-home', '0.3.9 改版首页：左侧大时钟 + 钉选目标区')
+    check('A', '主界面并入 Clockie 工作台：Hero / 分区 / 排程 / 今日计划 / 还可以干 / 钉选目标', structure.page && structure.workbench && structure.hero && structure.zones && structure.timeline && structure.plan && structure.maybe && structure.goals, structure)
+    check('A', '旧登录页 / 旧首页 Hero / AI 指令栏已移除；分区时间与周计划不在工作台默认视图', !structure.time && !structure.week && !structure.oldLogin && !structure.oldHero && !structure.aiInput, structure)
 
-    // 侧栏导航
+    const emptyGoal = await page.locator('[data-study-goal-empty], [data-workbench-goal-empty]').count()
+    check('A', '尚无钉选目标时显示空态', emptyGoal > 0, emptyGoal)
+    await shot('01-home', '统一后的工作台（主界面 = 计划页）')
+
     const navLinks = await page.evaluate(() => Array.from(document.querySelectorAll('aside a, nav a')).map((a) => a.getAttribute('href')))
-    check('A', '侧栏导航新增 /plan 与 /goals', navLinks.some((h) => h && h.indexOf('/plan') >= 0) && navLinks.some((h) => h && h.indexOf('/goals') >= 0), navLinks)
+    check('A', '侧栏导航含 /plan 与 /goals，且无重复的桌面入口', navLinks.some((h) => h && h.indexOf('/plan') >= 0) && navLinks.some((h) => h && h.indexOf('/goals') >= 0) && !navLinks.some((h) => h === '#/' || h === '/'), navLinks)
   })
 
   // ---------------------------------------------------------------- B
@@ -354,28 +342,34 @@ async function main() {
     check('C', '每周计划今天列包含刚添加的任务', weekCellHasTask > 0, weekCellHasTask)
     const weekDays = await page.locator('[data-study-week-day]').count()
     check('C', '每周计划显示 7 天列', weekDays === 7, weekDays)
-    // 设置与备份：内嵌学习规划设置
-    await clickPlanTab('settings')
-    await page.waitForSelector('[data-plan-settings-view] [data-study-settings-section]', { timeout: 10000 })
-    const settingSections = await page.evaluate(() => ['[data-plan-settings-view]', '[data-study-settings-section]', '[data-study-mode-option="single"]', '[data-study-mode-option="multi"]'].map((s) => [s, !!document.querySelector(s)]))
-    check('C', '计划页「设置与备份」包含学习规划设置（模式选择 / 工作日节假日 / 自定义日期）', settingSections.every((s) => s[1]), settingSections)
-    // 内嵌设置：多项并进 → 切回
+    // 设置入口：跳转到设置页学习规划（标签页 + 锚点）
+    await page.locator('[data-plan-settings-link]:visible').first().click()
+    await page.waitForSelector('[data-study-settings-section]', { timeout: 10000 })
+    await page.waitForTimeout(400)
+    const settingSections = await page.evaluate(() => ({
+      hash: location.hash,
+      selected: document.querySelector('[data-settings-tab="study"]')?.getAttribute('aria-selected'),
+      study: !!document.querySelector('[data-study-settings-section]'),
+      fixed: document.querySelectorAll('[data-study-fixed-zone]').length,
+      single: !!document.querySelector('[data-study-mode-option="single"]'),
+      multi: !!document.querySelector('[data-study-mode-option="multi"]'),
+    }))
+    check('C', '计划页设置入口跳到设置页学习规划（tab=study）并显示每分区固定可用时间', settingSections.hash.indexOf('tab=study') >= 0 && settingSections.selected === 'true' && settingSections.study && settingSections.fixed >= 2 && settingSections.single && settingSections.multi, settingSections)
     await page.click('[data-study-mode-option="multi"]')
     await page.waitForTimeout(450)
     const modeMulti = await dbEval(async () => { const r = await import('/src/core/study/repo.ts'); const p = await r.loadStudyPrefs(); return p.planningMode })
-    check('C', '计划页内嵌学习规划设置：切换为多项并进并持久化', modeMulti === 'multi', modeMulti)
+    check('C', '设置页学习规划：切换为多项并进并持久化', modeMulti === 'multi', modeMulti)
     await page.click('[data-study-mode-option="single"]')
     await page.waitForTimeout(450)
     const modeSingle = await dbEval(async () => { const r = await import('/src/core/study/repo.ts'); const p = await r.loadStudyPrefs(); return p.planningMode })
     check('C', '再切回专注单项并持久化', modeSingle === 'single', modeSingle)
-    // 工作日 / 节假日切换
     await page.click('[data-study-weekday="3"]')
     await page.waitForTimeout(450)
     const wd = await dbEval(async () => { const r = await import('/src/core/study/repo.ts'); const p = await r.loadStudyPrefs(); return p.calendar.holidayWeekdays })
-    check('C', '学习规划设置中切换周四为节假日并持久化', wd.includes(3), wd)
+    check('C', '设置页学习规划中切换周四为节假日并持久化', wd.includes(3), wd)
     await page.click('[data-study-weekday="3"]')
     await page.waitForTimeout(350)
-    await shot('04-plan', '计划页：设置与备份（学习规划设置）')
+    await shot('04-settings-study', '设置页：学习规划（固定可用时间 / 模式 / 日历）')
   })
 
   // ---------------------------------------------------------------- D
@@ -410,72 +404,69 @@ async function main() {
   })
 
   // ---------------------------------------------------------------- E
-  await step('E 开干 / 休息 / 继续开干 / 离开 / 撤销 / 完成', async () => {
+  await step('E 开干 / 休息 / 继续 / 结束本轮 / 完成接力 / 暂时跳过', async () => {
     await gotoHash('/')
-    await page.waitForSelector('[data-study-hero]', { timeout: 15000 })
+    await page.waitForSelector('[data-workbench]', { timeout: 15000 })
     await page.fill('[data-plan-add-input]', 'd39 专注任务')
     await page.press('[data-plan-add-input]', 'Enter')
     await page.waitForFunction(() => Array.from(document.querySelectorAll('[data-plan-title]')).some((el) => (el.textContent || '').includes('d39 专注任务')), null, { timeout: 8000 })
     await page.waitForTimeout(500)
-    const heroTitle = ((await page.textContent('[data-study-current-title]')) || '').trim()
-    const startBtn = page.locator('[data-study-start]').first()
-    const startLabel = ((await startBtn.innerText()) || '').trim()
-    check('E', 'Hero 显示「开干！」按钮', startLabel.includes('开干'), { heroTitle, startLabel })
-    await startBtn.click()
-    await page.waitForSelector('[data-study-session-timer]', { timeout: 6000 })
-    await page.waitForTimeout(300)
-    const timerA = ((await page.textContent('[data-study-session-timer]')) || '').trim()
-    const sessionA = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const row = await db.kv.get('study.session'); return row ? row.value : null })
-    check('E', '点击开干后出现计时器并可持久化会话（working）', /^\d{2}:\d{2}$/.test(timerA) && !!sessionA && sessionA.phase === 'working', { timerA, phase: sessionA && sessionA.phase, taskId: sessionA && sessionA.taskId })
-    await page.waitForTimeout(1300)
-    const timerB = ((await page.textContent('[data-study-session-timer]')) || '').trim()
-    check('E', '专注计时每秒递增', timerA !== timerB, { timerA, timerB })
-    await shot('06-session', '开干中：Hero 计时 + 休息 / 离开')
-
-    // 休息一下
-    await page.click('[data-study-break]')
-    await page.waitForSelector('[data-study-break-timer]', { timeout: 6000 })
-    await page.waitForTimeout(300)
-    const breakTimer = ((await page.textContent('[data-study-break-timer]')) || '').trim()
-    const sessionBreak = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const row = await db.kv.get('study.session'); return row ? row.value : null })
-    check('E', '点击「休息一下」进入 5 分钟休息（break 计时 + 持久化）', /^0[45]:\d{2}$/.test(breakTimer) && !!sessionBreak && sessionBreak.phase === 'break' && typeof sessionBreak.breakEndsAt === 'number', { breakTimer, phase: sessionBreak && sessionBreak.phase })
-
-    // 继续开干
-    const resumeLabel = ((await page.locator('[data-study-start]').first().innerText()) || '').trim()
-    await page.locator('[data-study-start]').first().click()
-    await page.waitForFunction(() => !document.querySelector('[data-study-break-timer]') && !!document.querySelector('[data-study-session-timer]'), null, { timeout: 6000 })
-    await page.waitForTimeout(250)
-    const timerResume = ((await page.textContent('[data-study-session-timer]')) || '').trim()
-    const sessionResume = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const row = await db.kv.get('study.session'); return row ? row.value : null })
-    check('E', '休息中点击「继续开干」恢复工作计时', resumeLabel.includes('继续开干') && !!sessionResume && sessionResume.phase === 'working' && /^\d{2}:\d{2}$/.test(timerResume), { resumeLabel, timerResume, phase: sessionResume && sessionResume.phase })
-
-    // 离开
-    await page.waitForTimeout(1100)
-    await page.click('[data-study-leave]')
-    await page.waitForFunction(() => !document.querySelector('[data-study-session]'), null, { timeout: 6000 })
-    const leaveToast = await waitText('已离开', 4000)
+    const baseRemain = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const wins = await db.studyWindows.toArray(); return wins.reduce((n, w) => n + w.remainMinutes, 0) })
+    await page.click('[data-workbench-start]')
+    await page.waitForSelector('[data-plan-addtime-confirm]', { timeout: 8000 })
+    await page.click('[data-plan-addtime-row="zone-study"] button')
+    await page.click('[data-plan-addtime-row="zone-study"] [data-plan-addtime-preset="30"]')
+    await page.click('[data-plan-addtime-confirm]')
+    await page.waitForFunction(() => document.querySelector('[data-plan-status-phase]')?.getAttribute('data-plan-status-phase') === 'working', null, { timeout: 10000 })
     await page.waitForTimeout(400)
-    const afterLeave = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const row = await db.kv.get('study.session'); const wins = await db.studyWindows.toArray(); const zone = wins.filter((w) => w.zoneId === 'zone-study').reduce((n, w) => n + w.remainMinutes, 0); const global = wins.filter((w) => w.zoneId === null).reduce((n, w) => n + w.remainMinutes, 0); return { session: row ? row.value : null, remain: wins.reduce((n, w) => n + w.remainMinutes, 0), zone, global } })
-    check('E', '离开后会话清除、清空当前可用时间（分区与公共池均为 0）并提示', afterLeave.session === null && afterLeave.remain === 0 && afterLeave.zone === 0 && afterLeave.global === 0 && leaveToast, { afterLeave, leaveToast })
-    await shot('07-left', '离开后：会话结束 + 已离开提示 + 可撤销')
-
-    // 撤销离开
-    const undoCount = await page.locator('[data-study-undo]').count()
-    await page.locator('[data-study-undo]').first().click()
-    await page.waitForTimeout(600)
-    const afterUndo = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const wins = await db.studyWindows.toArray(); const zone = wins.filter((w) => w.zoneId === 'zone-study').reduce((n, w) => n + w.remainMinutes, 0); const global = wins.filter((w) => w.zoneId === null).reduce((n, w) => n + w.remainMinutes, 0); return { remain: wins.reduce((n, w) => n + w.remainMinutes, 0), zone, global } })
-    check('E', '撤销上一步恢复离开时清空的可用时间', undoCount > 0 && afterUndo.zone === 30 && afterUndo.global === 15, { undoCount, afterUndo })
-
-    // 再次开干 + 完成
-    await page.locator('[data-study-start]').first().click()
-    await page.waitForSelector('[data-study-session-timer]', { timeout: 6000 })
+    const timerA = ((await page.textContent('[data-workbench-timer]')) || '').trim()
+    const sessionA = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const row = await db.kv.get('study.session'); return row ? row.value : null })
+    check('E', '开干并加 30 分钟后进入专注（Hero 计时 + 会话 working）', /^\d{2}:\d{2}$/.test(timerA) && !!sessionA && sessionA.phase === 'working', { timerA, phase: sessionA && sessionA.phase, taskId: sessionA && sessionA.taskId })
+    const heroButtons = await page.$$eval('[data-workbench-hero] button', (els) => els.map((e) => (e.innerText || '').trim()))
+    check('E', '专注时出现：休息一下 / 完成当前任务 / 结束本轮专注 / 暂时跳过该任务', ['休息一下', '完成当前任务', '结束本轮专注', '暂时跳过该任务'].every((t) => heroButtons.indexOf(t) >= 0), heroButtons)
+    await page.waitForTimeout(1300)
+    const timerB = ((await page.textContent('[data-workbench-timer]')) || '').trim()
+    check('E', '专注计时每秒递增', timerA !== timerB, { timerA, timerB })
+    await shot('06-session', '开干中：Hero 计时 + 休息 / 完成 / 结束 / 跳过')
+    await page.click('[data-workbench-break]')
+    await page.waitForFunction(() => document.querySelector('[data-plan-status-phase]')?.getAttribute('data-plan-status-phase') === 'break', null, { timeout: 8000 })
+    await page.waitForTimeout(350)
+    const breakTimer = ((await page.textContent('[data-workbench-timer]')) || '').trim()
+    const sessionBreak = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const row = await db.kv.get('study.session'); return row ? row.value : null })
+    check('E', '点击「休息一下」进入 5 分钟休息（break 倒计时 + 持久化）', /^(0[0-5]):\d{2}$/.test(breakTimer) && !!sessionBreak && sessionBreak.phase === 'break' && typeof sessionBreak.breakEndsAt === 'number', { breakTimer, phase: sessionBreak && sessionBreak.phase })
+    const resumeLabel = ((await page.locator('[data-workbench-resume]').innerText()) || '').trim()
+    await page.click('[data-workbench-resume]')
+    await page.waitForFunction(() => document.querySelector('[data-plan-status-phase]')?.getAttribute('data-plan-status-phase') === 'working', null, { timeout: 8000 })
     await page.waitForTimeout(300)
+    const sessionResume = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const row = await db.kv.get('study.session'); return row ? row.value : null })
+    check('E', '休息中点击「继续开干」恢复工作计时', resumeLabel.includes('继续开干') && !!sessionResume && sessionResume.phase === 'working', { resumeLabel, phase: sessionResume && sessionResume.phase })
+    await page.click('[data-workbench-end-focus]')
+    await page.waitForFunction(() => document.querySelector('[data-plan-status-phase]')?.getAttribute('data-plan-status-phase') === 'off', null, { timeout: 8000 })
+    const endToast = await waitText('已结束本轮专注', 4000)
+    const afterEnd = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const row = await db.kv.get('study.session'); const wins = await db.studyWindows.toArray(); return { session: row ? row.value : null, remain: wins.reduce((n, w) => n + w.remainMinutes, 0) } })
+    check('E', '「结束本轮专注」结束会话但保留已添加的可用时间（+30 分钟）并提示', endToast && afterEnd.session === null && afterEnd.remain === baseRemain + 30, { endToast, afterEnd, baseRemain })
+    await shot('07-ended', '结束本轮专注后的工作台')
+
+    // 再次开干 + 完成当前任务应接力下一项
+    await page.click('[data-workbench-start]')
+    await page.waitForSelector('[data-plan-addtime-confirm]', { timeout: 8000 })
+    await page.click('[data-plan-addtime-row="global"] [data-plan-addtime-preset="15"]')
+    await page.click('[data-plan-addtime-confirm]')
+    await page.waitForFunction(() => document.querySelector('[data-plan-status-phase]')?.getAttribute('data-plan-status-phase') === 'working', null, { timeout: 10000 })
+    await page.waitForTimeout(400)
     const beforeComplete = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const row = await db.kv.get('study.session'); const t = row ? await db.studyTasks.get(row.value.taskId) : null; return { session: row ? row.value : null, task: t ? { id: t.id, title: t.title, status: t.status } : null } })
-    await page.click('[data-study-complete]')
-    await page.waitForFunction(() => !document.querySelector('[data-study-session]'), null, { timeout: 8000 })
-    await page.waitForTimeout(500)
-    const afterComplete = await dbEval(async (id) => { const db = (await import('/src/core/db/schema.ts')).db; const row = await db.kv.get('study.session'); const t = id ? await db.studyTasks.get(id) : null; return { session: row ? row.value : null, task: t ? { id: t.id, status: t.status } : null, doneToday: document.querySelectorAll('[data-study-done-today] li').length } }, beforeComplete.task && beforeComplete.task.id)
-    check('E', '专注中点完成：记录进度、完成任务、清除会话并出现在今日已完成', !!beforeComplete.task && afterComplete.session === null && afterComplete.task && afterComplete.task.status === 'done' && afterComplete.doneToday > 0, { before: beforeComplete.task, after: afterComplete })
+    await page.click('[data-workbench-complete]')
+    await page.waitForTimeout(1200)
+    const afterComplete = await dbEval(async (id) => { const db = (await import('/src/core/db/schema.ts')).db; const row = await db.kv.get('study.session'); const t = id ? await db.studyTasks.get(id) : null; return { session: row ? row.value : null, task: t ? { id: t.id, status: t.status } : null, doneText: document.querySelector('[data-workbench-done]')?.innerText || '' } }, beforeComplete.task && beforeComplete.task.id)
+    check('E', '专注中完成当前任务：任务标记完成，且在当前可用时间未用完时自动接力下一项继续专注', !!beforeComplete.task && afterComplete.task && afterComplete.task.status === 'done' && !!afterComplete.session && afterComplete.session.phase === 'working' && afterComplete.session.taskId !== beforeComplete.task.id && afterComplete.doneText.indexOf(beforeComplete.task.title) >= 0, { before: beforeComplete.task && beforeComplete.task.title, afterTask: afterComplete.task, next: afterComplete.session && afterComplete.session.title })
+    const beforeSkipId = afterComplete.session ? afterComplete.session.taskId : null
+    await page.click('[data-workbench-skip]')
+    await page.waitForTimeout(900)
+    const afterSkip = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const row = await db.kv.get('study.session'); return row ? row.value : null })
+    check('E', '「暂时跳过该任务」切换到另一项任务并继续保持专注会话', !!afterSkip && afterSkip.phase === 'working' && afterSkip.taskId !== beforeSkipId, { beforeSkipId, afterTaskId: afterSkip && afterSkip.taskId, title: afterSkip && afterSkip.title })
+    await page.click('[data-workbench-end-focus]')
+    await page.waitForFunction(() => document.querySelector('[data-plan-status-phase]')?.getAttribute('data-plan-status-phase') === 'off', null, { timeout: 8000 })
+    await page.waitForTimeout(400)
   })
 
   // ---------------------------------------------------------------- F
@@ -627,7 +618,7 @@ async function main() {
     mobile.on('pageerror', (e) => pageErrors.push({ message: '[mobile] ' + e.message }))
     try {
       await mobile.goto(BASE + '/#/', { waitUntil: 'domcontentloaded' })
-      await mobile.waitForSelector('[data-desk-welcome]', { timeout: 30000 })
+      await mobile.waitForSelector('[data-plan-page]', { timeout: 30000 })
       await mobile.waitForTimeout(400)
       const home = await mobile.evaluate(() => {
         const doc = document.documentElement
@@ -645,9 +636,9 @@ async function main() {
             if (offenders.length >= 10) break
           }
         }
-        return { innerWidth: window.innerWidth, docScrollW: doc.scrollWidth, bodyScrollW: document.body.scrollWidth, appScrollW: scroll ? scroll.scrollWidth : null, appClientW: scroll ? scroll.clientWidth : null, clockW: clock ? Math.round(clock.getBoundingClientRect().width) : 0, offenders }
+        return { innerWidth: window.innerWidth, docScrollW: doc.scrollWidth, bodyScrollW: document.body.scrollWidth, appScrollW: scroll ? scroll.scrollWidth : null, appClientW: scroll ? scroll.clientWidth : null, hero: !!document.querySelector('[data-workbench-hero]'), clockW: clock ? Math.round(clock.getBoundingClientRect().width) : 0, offenders }
       })
-      check('H', '手机首页左侧大时钟约 64px', home.clockW >= 56 && home.clockW <= 72, { clockW: home.clockW })
+      check('H', '手机访问 / 进入统一工作台（Hero 存在）', home.hero, { hero: home.hero })
       check('H', '手机首页无横向溢出（文档 / body / 滚动容器）', home.docScrollW <= home.innerWidth + 1 && home.bodyScrollW <= home.innerWidth + 1 && home.appScrollW !== null && home.appScrollW <= home.appClientW + 1, { innerWidth: home.innerWidth, docScrollW: home.docScrollW, bodyScrollW: home.bodyScrollW, appScrollW: home.appScrollW, appClientW: home.appClientW })
       check('H', '手机首页可见元素均不超出视口右边界', home.offenders.length === 0, home.offenders)
       const mobileShot = path.join(ARTIFACTS, SHOT_PREFIX + '-mobile-home.png')
@@ -680,6 +671,7 @@ async function main() {
       }
       await routeCheck('/plan', '[data-plan-page]', '手机计划页')
       await routeCheck('/goals', '[data-goals-page]', '手机目标页')
+      await routeCheck('/bank', '[data-bank-page]', '手机题库页')
       const mobilePlanShot = path.join(ARTIFACTS, SHOT_PREFIX + '-mobile-goals.png')
       await mobile.screenshot({ path: mobilePlanShot, fullPage: true })
       shots.push({ name: 'mobile-goals', note: '手机 390px 目标页（整页）', file: rel(mobilePlanShot) })
