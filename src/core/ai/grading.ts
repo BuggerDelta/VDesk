@@ -20,7 +20,7 @@ import {
   isSubjectiveType,
   questionTypeLabel,
 } from '@/core/utils/questions'
-import { AiError, callModel, configFromSettings } from './client'
+import { AiError, callModel, configFromTaskSettings } from './client'
 import type { ModelMessage } from './types'
 import { recordOp } from './executors/shared'
 import type { UndoPlan } from './executors/shared'
@@ -82,7 +82,7 @@ export interface GradeSubjectiveResult {
 /** 首次 + 解析失败重试一次 */
 const GRADE_ATTEMPTS = 2
 
-type AiConfig = ReturnType<typeof configFromSettings>
+type AiConfig = ReturnType<typeof configFromTaskSettings>
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10
@@ -356,7 +356,7 @@ export async function gradeSubjectiveWithAI(
   }
 
   const settings = await settingsRepo.get()
-  const config = configFromSettings(settings)
+  const config = configFromTaskSettings(settings, 'grading')
   if (!config.apiKey) {
     throw new GradingError('AI 判题需要配置模型 API Key', 'NO_API_KEY', '到设置页填写 Key 后再试')
   }

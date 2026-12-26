@@ -18,7 +18,7 @@ import { exportPaperPayload } from '@/core/export/paperJson'
 import { isUnscoredType, QUESTION_TYPES, stemPreview } from '@/core/utils/questions'
 import type { Paper, PaperQuestionSetting, Question, QuestionType, VNode } from '@/core/types'
 import { fail, invalid, ok, readBool, readNumber, readObject, recordOp, withOp } from './shared'
-import { callModel, configFromSettings } from '../client'
+import { callModel, configFromTaskSettings } from '../client'
 import type { ModelMessage, ToolDef, ToolResult } from '../types'
 
 const MAX_BATCH = 200
@@ -1608,7 +1608,7 @@ const questionGenerate: ToolDef = {
     if (isArgError(difficulty)) return difficulty.error
 
     const settings = await settingsRepo.get()
-    const config = configFromSettings(settings)
+    const config = configFromTaskSettings(settings, 'question')
     if (!config.apiKey) {
       return fail(
         'PERMISSION',

@@ -1,7 +1,7 @@
 // OpenAI 兼容客户端（docs/03 §6.1）：流式 chat/completions + 测试连接。
 // 兼容 DeepSeek / OpenAI / 通义兼容模式 / 任意 OpenAI 兼容网关。
 import type { AiModelConfig, AppSettings } from '@/core/types'
-import { activeModelOf, clampTemperature, DEFAULT_AI_BASE_URL, DEFAULT_AI_MODEL } from './models'
+import { activeModelOf, clampTemperature, DEFAULT_AI_BASE_URL, DEFAULT_AI_MODEL, resolveModelForTask, type TaskModelTask } from './models'
 import type { ModelCallOptions, ModelCallResult, ModelMessage, OpenAIToolDef } from './types'
 import { resolveBuiltinModel } from '@/core/local-models/catalog'
 import { localChatModel, LocalModelError, pingLocalModel } from '@/core/local-models/runtime'
@@ -48,6 +48,11 @@ export function configFromModel(model: AiModelConfig): AiConfig {
 /** 取设置里当前选中的模型生成请求参数 */
 export function configFromSettings(settings: AppSettings): AiConfig {
   return configFromModel(activeModelOf(settings))
+}
+
+/** 取出题 / 判题单独指定（或回退当前）的模型生成请求参数 */
+export function configFromTaskSettings(settings: AppSettings, task: TaskModelTask): AiConfig {
+  return configFromModel(resolveModelForTask(settings, task))
 }
 
 /** 允许用户填 .../v1、.../v1/ 或完整的 .../chat/completions */

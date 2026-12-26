@@ -353,6 +353,11 @@ export interface AppSettings {
     models?: AiModelConfig[]
     /** 对话界面当前选择的模型 id */
     activeModelId?: string
+    /** 出题 / 判题单独指定的模型 id（0.5.0）；缺省或找不到时跟随当前模型 */
+    taskModels?: {
+      question?: string
+      grading?: string
+    }
   }
   ui: {
     theme: 'paper' | 'plain' | 'dark'

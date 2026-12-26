@@ -2,7 +2,13 @@
 // 权重不随应用打包：首次使用时从 Hugging Face 镜像/官方按需下载并缓存到本机 IndexedDB。
 // 目录中记录了每个文件的大小，用于展示下载体积与进度；如上游仓库文件更新，以下载时的实际大小为准。
 
-export type BuiltinModelId = 'qwen3-0.6b' | 'functiongemma-270m' | 'lfm3-1.7b' | 'minicpm5-1b'
+export type BuiltinModelId =
+  | 'qwen3-0.6b'
+  | 'functiongemma-270m'
+  | 'lfm3-1.7b'
+  | 'minicpm5-1b'
+  | 'lfm2.5-2.6b'
+  | 'phi4-mini'
 export type LocalDevice = 'webgpu' | 'wasm'
 export type LocalDevicePref = LocalDevice | 'auto'
 export type LocalSourcePref = 'mirror' | 'hf'
@@ -150,6 +156,69 @@ export const BUILTIN_MODELS: BuiltinModelDef[] = [
     fit: 'ok',
     fitNote: '1GB 显存较紧张，显存不足时请选 WASM 模式',
     templateKwargs: { enable_thinking: false },
+  },
+  {
+    id: 'lfm2.5-2.6b',
+    name: 'LFM2.5 2.6B',
+    params: '2.6B',
+    repo: 'LiquidAI/LFM2.5-2.6B-ONNX',
+    tagline: 'Liquid AI 官方 ONNX，能力更强',
+    description: 'Liquid AI LFM2.5-2.6B 官方 ONNX 发布版，混合卷积 / 注意力架构，面向端侧推理；体积约 1.5–1.7GB，回答质量更好，但生成较慢。',
+    contextTokens: 4096,
+    commonFiles: [
+      { path: 'config.json', bytes: 1728 },
+      { path: 'generation_config.json', bytes: 146 },
+      { path: 'chat_template.jinja', bytes: 5404 },
+      { path: 'tokenizer_config.json', bytes: 6063 },
+      { path: 'tokenizer.json', bytes: 17905598 },
+    ],
+    quantFiles: {
+      q4f16: [
+        { path: 'onnx/model_q4f16.onnx', bytes: 222160 },
+        { path: 'onnx/model_q4f16.onnx_data', bytes: 1063972864 },
+        { path: 'onnx/model_q4f16.onnx_data_1', bytes: 469958656 },
+      ],
+      q4: [
+        { path: 'onnx/model_q4.onnx', bytes: 315101 },
+        { path: 'onnx/model_q4.onnx_data', bytes: 1854562304 },
+      ],
+    },
+    fit: 'advanced',
+    fitNote: '1GB 显存不足：建议选 WASM 模式（8GB 内存较吃紧但可运行），显存 2GB+ 时用 WebGPU',
+  },
+  {
+    id: 'phi4-mini',
+    name: 'Phi-4-mini (ONNX)',
+    params: '3.8B',
+    repo: 'onnx-community/Phi-4-mini-instruct-ONNX-GQA',
+    tagline: '微软 3.8B 指令模型，社区 ONNX 转换',
+    description: '微软 Phi-4-mini-instruct（3.8B）的社区 ONNX 转换版（GQA 分组注意力）。注：社区微调版 ToolSense 目前仅发布 GGUF / LoRA 权重，浏览器端暂无法加载，这里采用同基座的 ONNX 版本。',
+    contextTokens: 4096,
+    commonFiles: [
+      { path: 'added_tokens.json', bytes: 249 },
+      { path: 'config.json', bytes: 2632 },
+      { path: 'generation_config.json', bytes: 174 },
+      { path: 'merges.txt', bytes: 2418348 },
+      { path: 'special_tokens_map.json', bytes: 587 },
+      { path: 'tokenizer.json', bytes: 15524095 },
+      { path: 'tokenizer_config.json', bytes: 2962 },
+      { path: 'vocab.json', bytes: 3910310 },
+    ],
+    quantFiles: {
+      q4f16: [
+        { path: 'onnx/model_q4f16.onnx', bytes: 286036 },
+        { path: 'onnx/model_q4f16.onnx_data', bytes: 1569331200 },
+        { path: 'onnx/model_q4f16.onnx_data_1', bytes: 1498152960 },
+      ],
+      q4: [
+        { path: 'onnx/model_q4.onnx', bytes: 284392 },
+        { path: 'onnx/model_q4.onnx_data', bytes: 2458386432 },
+        { path: 'onnx/model_q4.onnx_data_1', bytes: 1570516992 },
+        { path: 'onnx/model_q4.onnx_data_2', bytes: 495452160 },
+      ],
+    },
+    fit: 'advanced',
+    fitNote: '体积约 3.1–4.5GB，8GB 内存 / 1GB 显存非常吃紧：优先 WASM 并关闭其他标签页，显存不足时不要选 WebGPU',
   },
 ]
 

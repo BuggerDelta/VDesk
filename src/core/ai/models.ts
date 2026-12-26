@@ -118,6 +118,20 @@ export function activeModelOf(settings: AppSettings): AiModelConfig {
   return ai.models!.find((model) => model.id === ai.activeModelId) ?? ai.models![0]!
 }
 
+/** 需要单独指定模型的 AI 任务：出题、判题 */
+export type TaskModelTask = 'question' | 'grading'
+
+/** 解析出题 / 判题使用的模型：优先 taskModels 中指定的模型，未配置或已删除时回退当前模型 */
+export function resolveModelForTask(settings: AppSettings, task: TaskModelTask): AiModelConfig {
+  const ai = normalizeAiSettings(settings.ai)
+  const wanted = ai.taskModels?.[task]
+  if (wanted) {
+    const matched = ai.models!.find((model) => model.id === wanted)
+    if (matched) return matched
+  }
+  return activeModelOf(settings)
+}
+
 /** 该模型是否标注支持图片输入（仅作界面标记）：fs_read 对所有模型都会先尝试附带图片，接口报错时由 Agent 自动降级 */
 export function canReadImages(model: AiModelConfig): boolean {
   return model.vision === true

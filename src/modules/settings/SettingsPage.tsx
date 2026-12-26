@@ -21,6 +21,7 @@ import {
 import { toast } from '@/core/store/toast'
 import { AiModelsSection } from './AiModelsSection'
 import { BuiltinModelsSection } from './BuiltinModelsSection'
+import { TaskModelsSection } from './TaskModelsSection'
 import { AiPermissionSection } from './AiPermissionSection'
 import { AppearanceSection } from './AppearanceSection'
 import { StudySettingsSection } from './StudySettingsSection'
@@ -514,6 +515,7 @@ export function SettingsPage() {
         {tab === 'model' && (
           <>
             <AiModelsSection onSaved={() => setLogRefreshKey((key) => key + 1)} />
+            <TaskModelsSection onSaved={() => setLogRefreshKey((key) => key + 1)} />
             <BuiltinModelsSection />
           </>
         )}
