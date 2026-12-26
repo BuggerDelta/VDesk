@@ -52,6 +52,7 @@ import {
   normalizeTaskZones,
   remainingMinutesOf,
   toSafeMinutes,
+  reorderSiblings,
 } from './taskTree';
 import { isTemplate, materializeRecurring } from './recurrence';
 import { logicalDayKey, shiftDayKey } from './time';
@@ -469,6 +470,17 @@ export async function setTaskEstimate(id: string, minutes: number): Promise<void
     const tasks = await db.studyTasks.toArray();
     const next = normalizeEstimates(applyEstimateChange(tasks.map(withTaskDefaults), id, minutes));
     await db.studyTasks.bulkPut(next);
+  });
+}
+
+/** 同级排序：把任务挪到同级 beforeTaskId 之前（null = 移到最后）；返回是否真的发生了变化。 */
+export async function reorderTask(taskId: string, beforeTaskId: string | null): Promise<boolean> {
+  return tx(async () => {
+    const tasks = (await db.studyTasks.toArray()).map(withTaskDefaults);
+    const next = reorderSiblings(tasks, taskId, beforeTaskId);
+    if (next === tasks) return false;
+    await db.studyTasks.bulkPut(normalizeTaskZones(normalizeEstimates(next)));
+    return true;
   });
 }
 

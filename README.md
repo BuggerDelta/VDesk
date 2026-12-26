@@ -32,7 +32,7 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
     npm run verify:apk    # 校验 APK 元数据、包内资源、签名与对齐
 
 - 安装：`release/VDesk-0.3.8.apk`（约 5.2 MB）传到手机点击安装（需允许「未知来源」），或 `adb install -r release/VDesk-0.3.8.apk`
-- 注意：源码当前版本为 `0.3.9`（D34 首页 / 计划 / 目标等 + D40 内置小模型），按需求尚未重新打包；`release/` 中的 0.3.8 安装包与 APK 不含 0.3.9 的改动
+- 注意：源码当前版本为 `0.4.0`（D41 计划页 Clockie 式改造，含 0.3.9 的 D34 + D40），按需求尚未重新打包；`release/` 中的 0.3.8 安装包与 APK 不含 0.3.9 及之后的改动
 - 图标与启动图：与桌面端一致（陶土橙圆角方块 + 白色 V）——D24 重新生成方形 / 圆形 / 自适应（Android 8+）启动器图标与各密度启动图；旧版是 Capacitor 默认青色机器人图标
 - 版本与内容（D26）：APK 重新打包为 `0.2.0`（`versionCode` 3），包含 D25 指针钟面与 D24 统一图标 / 启动图
 - 版本与内容（D28）：APK 重新打包为 `0.2.1`（`versionCode` 4），包含 D27 AI 读图 / 工具过程与 D28 化学式渲染；可直接覆盖安装旧版
@@ -81,6 +81,7 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 | 0.3.8 时间管理与三补充功能 | ✅ D33 可用（首页替换为时间管理：现在学点啥 / 今日计划分组 / 当前推荐 / 可用时间拆分工作日节假日 / 每周计划 / 还可以干 / 撤销上一步；规划模式专注单项与多项并进；错题·试卷·笔记一键加入计划；错题复习间隔当天→1/3/7/14/30 天；填空内联空与空宽；打印超一页分页）；安装包与 APK 已重打为 0.3.8 |
 | 0.3.9 首页改版、计划与目标 | ✅ D34 可用（源码 0.3.9，未打包：首页 Welcome Back, VLearners! + 左大时钟 + 开干 / 5 分钟休息 / 离开会话 + 右侧钉选目标上限 3；新增 `/plan` 计划页与 `/goals` 目标页（实现时间 / 分类 / 进度 / 钉选 / 完成）；设置页分 6 页签；填空空宽改短 / 默认 / 中 / 长 / N 行预设；打印改为 JS 精确分页并加页眉「VDesk试卷」与页脚页码；手机首页无横向溢出） |
 | 0.3.9 内置小模型 | ✅ D40 可用（源码 0.3.9，未打包：「设置 → AI 模型」新增内置小模型区，4 个 ONNX 模型 Qwen3 0.6B / FunctionGemma 270M / LFM3 1.7B / MiniCPM5 1B；WebGPU（q4f16）与 WASM（q4）设备选择与自动回退、hf-mirror / huggingface 下载源、分文件进度与取消、本地缓存 / 卸载 / 删除 / 测试运行；AI 对话对内置模型走本地推理，不进入演示模式、不下发工具；verify:d40 桩测试 8 步 64 项通过，真实权重端到端未跑） |
+| 0.4.0 计划页 Clockie 式改造 | ✅ D41 可用（源码 0.4.0，未打包：`/plan` 重做为 Clockie 式工作台——顶栏状态与品牌、左侧工作台导航 / 分区待办 / 本机安全保存卡、今日总览（Hero 开干·休息·离开·计时、分区概览加时加任务、今日排程、快速开始、今日已完成）、任务清单（树形 / 筛选 / 子任务 / 折叠 / 同级排序 / 编辑 / 删除）、分区与时间（分区任务卡 + 每周计划）、回顾（统计 / 7 日投入 / 分区 / 流水 / 已完成 / 撤销）、设置与备份；开干前加时弹层；Modal 弹层内容内边距修复；手机 390px 无横向溢出） |
 
 ### 资料夹（D2–D3 已完成）
 
@@ -361,6 +362,16 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 - 注意：`verify:d30` 内部用 `page.evaluate` 动态 import `src/**` 源码（如 `src/core/demo/index.ts`），只能在 dev 服务器（`npm run dev`）上运行；生产构建的可用性由 `verify:desktop`（file:// 加载 asar 内产物）与 `verify:apk` 覆盖
 - 验收：`npm run verify:d30`（新增 `scripts/verify-d30.mjs`，需在 dev 服务器上运行）覆盖上述八项 + 1440 桌面与 390×844 手机无回归；报告 `artifacts/verify-report-d30.json`（ok:true，八项 scope 全部覆盖），截图 `artifacts/d30-01…06-*.png`
 
+### 0.4.0 计划页 Clockie 式改造（D41 已完成源码与验收，未打包）
+
+> 版本：源码版本号为 `0.4.0`（内部代号 D41）。按需求本轮**未重新打包**，`release/` 中的 Windows 安装包与 Android APK 仍为 0.3.8；`android/app/build.gradle` / `scripts/build-apk.mjs` 的默认版本已升至 `0.4.0` / `versionCode 10`。
+
+- 计划页（`/plan`，`src/modules/plan/PlanPage.tsx` + `controller.ts`）重做为 Clockie 式三栏布局：顶栏 `[data-plan-topbar]`（品牌「计划 / 现在该干什么」、状态 `[data-plan-status-phase]`、时钟与逻辑日 `[data-plan-clock]`、今日已投入 / 已放弃、新建任务 / 导出备份 / 离开）；桌面左侧栏 `[data-plan-sidebar]`（5 个导航 `[data-plan-nav]`、分区待办 `[data-plan-sidebar-zone]`、本机安全保存卡）；手机端顶栏下横向页签 `[data-plan-tab]`，无横向溢出
+- 五个视图：今日总览（`PlanWorkbench`：Hero 开干 / 休息 / 继续 / 完成 + 计时、今日可投入 = 各分区有效时间之和、分区概览加时 / 加任务、今日排程按 mustDo / canDo / deferred / atRisk 分组、快速开始、今日已完成与撤销）、任务清单（`PlanTasks`：树形层级、分区 / 状态 / 重要度筛选、折叠、同级上移 / 下移、添加子任务、编辑、删除）、分区与时间（`PlanZones`：复用 `ZonePanel`、每周计划、分区任务卡 `[data-zone-task-card]`）、回顾（`PlanReview`：今日投入 / 完成 / 离开清空 / 连续投入、最近 7 天投入、分区投入、今日流水与撤销、今日已完成）、设置与备份（`PlanSettings`：`StudySettingsSection` + 备份）
+- 开干前「你现在有多少时间？」加时弹层（`AddTimeDialog`）：`[data-plan-addtime-row]` 按分区单选 + 公共池、15m / 30m / 1h / 2h 预设与自定义分钟、实时摘要与确认开干
+- 弹层内边距修复：`Modal.tsx` 将 `bodyClassName`（`p-5 sm:p-6`）作用于滚动内容容器，新建任务 / 编辑 / 加时弹层内容不再贴边
+- 验收：`npm run verify:d41`（`scripts/verify-d41.mjs`）——A 工作台结构 / B 开干会话 / C 任务清单 / D 分区与时间 / E 回顾 / F 设置与备份 / G 手机 390px 五页签无溢出与弹层内边距；报告 `artifacts/verify-report-d41.json`；旧脚本 verify:d38 / verify:d39 已适配新计划页结构与页签切换
+
 ### 0.3.9 首页改版、计划与目标（D34）+ 内置小模型（D40 已完成源码与验收，未打包）
 
 > 版本：源码版本号为 `0.3.9`（内部代号 D34 + D40）。按需求本轮**未重新打包**，`release/` 中的 Windows 安装包与 Android APK 仍为 0.3.8；`android/app/build.gradle` / `scripts/build-apk.mjs` 的默认版本已升至 `0.3.9` / `versionCode 9`。
@@ -539,6 +550,7 @@ V书桌 VDesk 同时提供 Windows 桌面安装包（Electron + NSIS，内置 Ch
 - `npm run verify:d38`：0.3.8 验收——首页欢迎语与时钟 / 今日计划增删改·完成·撤销 / 高级新建（时间充裕后延）/ 每周计划翻周与改安排日期 / 可用时间与分区加时·清空·离开·增删改 / 设置规划模式·工作日节假日·自定义日期 / 还可以干与试卷·笔记·错题一键加入计划去重 / 错题复习间隔当天→1/3/7/14/30 天 / 填空内联空与空宽（预览·作答·打印）/ 打印分页（print 媒体样式与 PDF 页数）；报告 `artifacts/verify-report-d38.json`（10 步 / 82 项）
 - `npm run verify:d39`：0.3.9 验收（dev 服务器）——首页 Welcome Back, VLearners! 与左大时钟 / 目标页增删改·钉选上限·完成 / 计划页（今日计划 / 时间 / 周计划 / 时间管理设置）/ 设置页 6 页签 / 开干→计时→休息→继续→离开结算与撤销 / 填空预设宽度（60 / 120 / 200 / 320px）与多行 / 打印页眉页脚·精确分页（短卷 1 页、长卷 N 页与 PDF 页数一致、print 媒体样式）/ 1440 与 390 手机视口无横向溢出；报告 `artifacts/verify-report-d39.json`（9 步 / 74 项）
 - `npm run verify:d40`：内置小模型验收（dev 服务器，桩测试）——内置模型区与硬件探测 / 下载进度·取消·缓存复用 / 设为当前并切换 / WebGPU 回退 WASM / 测试运行 / AI 对话本地流式回复与中止 / 复用已加载生成器；报告 `artifacts/verify-report-d40.json`（8 步 / 64 项）
+- `npm run verify:d41`：0.4.0 计划页 Clockie 式改造验收（dev 服务器）——工作台结构 / 开干加时弹层与会话 / 任务清单筛选排序子任务 / 分区任务卡与每周计划 / 回顾统计与流水撤销 / 设置模式持久化 / 手机 390px 五页签无溢出与弹层内边距；报告 `artifacts/verify-report-d41.json`
 - `npm run verify:apk`：APK 验收（aapt2 包名 / 版本 / minSdk / targetSdk / 应用名与图标密度、包内 assets/public、方形 / 圆形 / 自适应启动器图标、apksigner 验签、zipalign 4 字节对齐）
 - `npm run verify:d20`：桌面欢迎语 / 时段问候 / 日期 / 实时钟面与秒针走针 / 输入条复原 / 无衬线字体 → 助手空态标题 → 新题型（解答 / 主观 / 作文）与作文 [data-word-limit] 校验 → 作答区间距（作文 22 行、主观 7 行）→ 交卷后 AI 判题按钮与待判分 → mock 模型判分后得分与评语 → 打印页作文横线与标签 → 清理测试数据 + 控制台零错误
 - `npm run verify:desktop`：启动打包后的 `VDesk.exe`（默认取 `%TEMP%\vdesk-release\win-unpacked`，可用 `VDESK_EXE` 指定）→ 通过 CDP 断言 file:// 加载构建产物、窗口标题、启动页内联且在首屏后移除、启动耗时（进程启动 → 首屏 < 15s，报告 `meta.timings`）、桌面欢迎语「现在学点啥？」/ 时段问候 / 实时钟面（表盘 + 三针）、侧边导航、今日计划新增与刷新持久化（删除经确认弹层）、设置页与 AI 助手路由、控制台零错误（`artifacts/verify-report-desktop.json`）；`VDESK_BROKEN_TEMP` 可模拟临时目录失效（`artifacts/verify-report-desktop-broken-temp.json`）

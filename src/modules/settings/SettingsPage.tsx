@@ -155,7 +155,7 @@ function errorMessage(error: unknown): string {
  * 数据与备份：全量导出（ZIP / JSON）与导入（覆盖 / 合并）。
  * 具体的序列化、校验与落库逻辑都在 core/export/backup.ts，这里只负责交互与二次确认。
  */
-function BackupSection() {
+export function BackupSection() {
   const [stats, setStats] = useState<BackupStats | null>(null)
   const [statsLoading, setStatsLoading] = useState(true)
   const [lastExportAt, setLastExportAt] = useState<number | null>(null)

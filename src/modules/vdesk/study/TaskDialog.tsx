@@ -16,10 +16,12 @@ export interface TaskDialogProps {
   todayKey: string
   defaultZoneId?: string
   defaultPlannedDate?: string
+  /** 非空时新建的是该父任务的子任务 */
+  defaultParentId?: string | null
   hasChildren?: boolean
 }
 
-export function TaskDialog({ open, onClose, task, zones, todayKey, defaultZoneId, defaultPlannedDate, hasChildren }: TaskDialogProps) {
+export function TaskDialog({ open, onClose, task, zones, todayKey, defaultZoneId, defaultPlannedDate, defaultParentId, hasChildren }: TaskDialogProps) {
   const [title, setTitle] = useState('')
   const [note, setNote] = useState('')
   const [zoneId, setZoneId] = useState('')
@@ -96,6 +98,7 @@ export function TaskDialog({ open, onClose, task, zones, todayKey, defaultZoneId
           title: cleanTitle,
           note: note.trim(),
           zoneId: resolvedZone,
+          parentId: defaultParentId ?? null,
           importance,
           estimateMinutes: minutes,
           pacing,
@@ -117,8 +120,9 @@ export function TaskDialog({ open, onClose, task, zones, todayKey, defaultZoneId
     <Modal
       open={open}
       onClose={onClose}
-      title={task ? '编辑任务' : '新建任务'}
-      description={task ? '调整时间、重要程度或截止时间。' : '把要做的事写下来，剩下的交给计划安排。'}
+      title={task ? '编辑任务' : defaultParentId ? '新建子任务' : '新建任务'}
+      description={task ? '调整时间、重要程度或截止时间。' : defaultParentId ? '子任务继承父任务的分区，完成后进度会自动汇总。' : '把要做的事写下来，剩下的交给计划安排。'}
+      bodyClassName="p-5 sm:p-6"
       footer={
         <div className="flex items-center justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-ctrl border border-line px-4 py-2 text-sm text-ink hover:bg-paper">取消</button>
@@ -135,10 +139,10 @@ export function TaskDialog({ open, onClose, task, zones, todayKey, defaultZoneId
           <span className="text-xs font-medium text-muted">备注（可选）</span>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="补充说明、资料位置…" className={inputCls + ' resize-y'} />
         </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block space-y-1.5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className={defaultParentId ? 'block space-y-1.5 opacity-70' : 'block space-y-1.5'}>
             <span className="text-xs font-medium text-muted">所属分区</span>
-            <select value={zoneId} onChange={(e) => setZoneId(e.target.value)} className={inputCls}>
+            <select value={zoneId} disabled={!!defaultParentId} onChange={(e) => setZoneId(e.target.value)} className={inputCls + ' disabled:opacity-60'}>
               {zones.map((z) => (
                 <option key={z.id} value={z.id}>{z.name}</option>
               ))}
@@ -153,7 +157,7 @@ export function TaskDialog({ open, onClose, task, zones, todayKey, defaultZoneId
             </select>
           </label>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-muted">预估时间（分钟）</span>
             <input type="number" min={5} max={1440} step={5} value={estimate} disabled={!!hasChildren} onChange={(e) => setEstimate(e.target.value)} className={inputCls + ' disabled:opacity-60'} />
@@ -169,7 +173,7 @@ export function TaskDialog({ open, onClose, task, zones, todayKey, defaultZoneId
         </div>
         <div className="space-y-1.5">
           <span className="text-xs font-medium text-muted">安排方式</span>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {([
               ['daily', '按今天安排', '到计划日期就会出现在今日计划里'],
               ['spacious', '时间充裕时自动后延', '距离截止还远、今天不做也来得及，就先不占今天的时间'],
@@ -186,7 +190,7 @@ export function TaskDialog({ open, onClose, task, zones, todayKey, defaultZoneId
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-muted">软截止时间（可选，尽量完成）</span>
             <input type="datetime-local" value={soft} onChange={(e) => setSoft(e.target.value)} className={inputCls} />

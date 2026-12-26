@@ -14,11 +14,13 @@ export interface ModalProps {
   width?: number
   closeOnOverlay?: boolean
   className?: string
+  /** 正文容器追加类名（内边距等）。默认不加，保持旧弹层布局不变 */
+  bodyClassName?: string
 }
 
 /** 通用弹层：遮罩点击 / Esc 关闭，焦点进入容器，滚动锁定 */
 export function Modal(props: ModalProps) {
-  const { open, onClose, title, description, children, footer, width = 560, closeOnOverlay = true } = props
+  const { open, onClose, title, description, children, footer, width = 560, closeOnOverlay = true, bodyClassName } = props
   const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -77,7 +79,7 @@ export function Modal(props: ModalProps) {
             </button>
           </header>
         )}
-        <div className="min-h-0 flex-1 overflow-auto">{children}</div>
+        <div className={clsx('min-h-0 flex-1 overflow-auto', bodyClassName)}>{children}</div>
         {footer && (
           <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-line bg-paper/60 px-5 py-3">
             {footer}

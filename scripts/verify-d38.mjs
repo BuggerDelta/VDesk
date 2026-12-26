@@ -115,6 +115,29 @@ function countPdfPages(buf) {
 }
 async function dbEval(fn, arg) { return page.evaluate(fn, arg) }
 
+async function clickPlanTab(key) {
+  const nav = page.locator('[data-plan-nav="' + key + '"]:visible')
+  if (await nav.count()) await nav.first().click()
+  else await page.locator('[data-plan-tab="' + key + '"]:visible').first().click()
+  await page.waitForTimeout(400)
+}
+async function studyPlanStats() {
+  return dbEval(async () => {
+    const db = (await import('/src/core/db/schema.ts')).db
+    const sched = await import('/src/core/study/schedule.ts')
+    const cap = await import('/src/core/study/capacity.ts')
+    const time = await import('/src/core/study/time.ts')
+    const repo = await import('/src/core/study/repo.ts')
+    const prefs = await repo.loadStudyPrefs()
+    const now = Date.now()
+    const todayKey = time.logicalDayKey(now)
+    const [tasks, zones, windows, usageRow] = await Promise.all([db.studyTasks.toArray(), db.studyZones.toArray(), db.studyWindows.toArray(), db.studyUsage.get(todayKey)])
+    const plan = sched.buildPlan({ tasks, zones, windows, usage: usageRow ?? cap.createEmptyUsage(todayKey), now, calendar: prefs.calendar, mode: prefs.planningMode })
+    const items = sched.timelineItems(plan)
+    return { mode: prefs.planningMode, scheduled: items.map((i) => ({ title: i.task.title, startAt: i.startAt, endAt: i.endAt, minutes: i.scheduledMinutes })) }
+  })
+}
+
 async function main() {
   session = await launchBrowser({ chromePath: CHROME, headless: !HEADED, viewport: VIEWPORT, tmpDir: TMP_DIR })
   meta.browserVersion = session.browserInfo ? (session.browserInfo.Browser || '') : ''
@@ -150,9 +173,13 @@ async function main() {
     await shot('01-home', '新首页「Welcome Back, VLearners!」')
     await gotoHash('/plan')
     await page.waitForSelector('[data-plan-page]', { timeout: 15000 })
-    const planSections = await page.evaluate(() => ['[data-plan-page]', '[data-plan-section]', '[data-study-time-section]', '[data-study-week-section]', '[data-study-new-task-more]'].map((s) => [s, !!document.querySelector(s)]))
-    check('A', '计划页包含今日计划 / 可用时间 / 每周计划 / 新建任务（更多选项）', planSections.every((s) => s[1]), planSections)
-    await shot('01b-plan', '新增计划页')
+    const planSections = await page.evaluate(() => ['[data-plan-page]', '[data-workbench]', '[data-workbench-hero]', '[data-workbench-zones]', '[data-workbench-timeline]', '[data-plan-new-task]', '[data-plan-nav="workbench"]'].map((s) => [s, !!document.querySelector(s)]))
+    check('A', '计划页为 Clockie 工作台：顶栏新建任务 + 侧边导航 + Hero/分区/今日排程', planSections.every((s) => s[1]), planSections)
+    const views = { tasks: '[data-plan-tasks-view]', zones: '[data-plan-zones-view]', review: '[data-plan-review]', settings: '[data-plan-settings-view]', workbench: '[data-workbench]' }
+    const seenViews = {}
+    for (const [key, sel] of Object.entries(views)) { await clickPlanTab(key); seenViews[key] = (await page.locator(sel).count()) > 0 }
+    check('A', '计划页五个页签（工作台 / 任务 / 分区 / 回顾 / 设置）均可切换', Object.values(seenViews).every(Boolean), seenViews)
+    await shot('01b-plan', '计划页（Clockie 工作台）')
     await gotoHash('/')
     await page.waitForSelector('[data-desk-welcome]', { timeout: 15000 })
     await page.keyboard.press('Control+j')
@@ -224,8 +251,8 @@ async function main() {
     const hardVal = hard.getFullYear() + '-' + pad(hard.getMonth() + 1) + '-' + pad(hard.getDate()) + 'T' + pad(hard.getHours()) + ':' + pad(hard.getMinutes())
     const hardDay = await dbEval(async (ms) => { const t = await import('/src/core/study/time.ts'); return t.logicalDayKey(ms) }, hard.getTime())
     await gotoHash('/plan')
-    await page.waitForSelector('[data-plan-page] [data-study-new-task-more]', { timeout: 15000 })
-    await page.click('[data-study-new-task-more]')
+    await page.waitForSelector('[data-plan-page] [data-plan-new-task]', { timeout: 15000 })
+    await page.locator('[data-plan-new-task]:visible').first().click()
     await page.waitForSelector('[role="dialog"] [data-study-task-title]', { timeout: 10000 })
     await page.fill('[role="dialog"] [data-study-task-title]', 'd38 时间充裕任务')
     const dlg = page.locator('[role="dialog"]')
@@ -241,10 +268,15 @@ async function main() {
     await page.waitForFunction(() => !document.querySelector('[role="dialog"] [data-study-task-title]'), null, { timeout: 10000 })
     const row = await dbEval(async () => { const db = (await import('/src/core/db/schema.ts')).db; const r = (await db.studyTasks.toArray()).find((x) => x.title === 'd38 时间充裕任务'); return r ? { pacing: r.pacing, plannedDate: r.plannedDate, hardDeadlineAt: r.hardDeadlineAt, importance: r.importance, zoneId: r.zoneId } : null })
     check('B2', '高级新建保存 pacing=spacious、无安排日期、硬截止与分区/重要程度正确', !!row && row.pacing === 'spacious' && row.plannedDate === null && !!row.hardDeadlineAt && row.importance === 'low' && row.zoneId === 'zone-study', row)
-    const deferredGroup = page.locator('[data-study-group="deferred"]')
+    await clickPlanTab('workbench')
+    const deferredGroup = page.locator('[data-workbench-group="deferred"]')
     await deferredGroup.waitFor({ state: 'visible', timeout: 10000 })
     const deferredText = await deferredGroup.innerText()
-    check('B2', '时间充裕的远期任务进入「时间充裕 · 暂不安排」分组，不占今天时间', deferredText.includes('d38 时间充裕任务') && (await page.locator('[data-study-group="mustDo"] [data-plan-title]').allTextContents()).indexOf('d38 时间充裕任务') < 0, deferredText.slice(0, 160))
+    const timelineText = await page.locator('[data-workbench-timeline]').innerText()
+    const deferredCount = Number((deferredText.match(/\d+/) || ['0'])[0])
+    check('B2', '时间充裕的远期任务进入「时间充裕后延」分组，不占今天排程', deferredCount >= 1 && !timelineText.includes('d38 时间充裕任务'), { deferredText, timeline: timelineText.slice(0, 160) })
+    await clickPlanTab('zones')
+    await page.waitForSelector('[data-study-week-section]', { timeout: 10000 })
     // 每周计划：任务按硬截止日落到对应日期（若截止日在下一周则先翻到那一周）
     const currentWeekRange = ((await page.textContent('[data-study-week-range]')) || '').trim()
     for (let i = 0; i < 3 && (await page.locator('[data-study-week-day="' + hardDay + '"]').count()) === 0; i += 1) await page.click('[aria-label="下一周"]')
@@ -285,9 +317,9 @@ async function main() {
 
   // ---------------------------------------------------------------- D (设置先于 C 额度验证)
   await step('D 设置：规划模式 / 工作日与节假日 / 自定义日期', async () => {
-    const singleCount = await page.locator('[data-plan-item] .text-accent', { hasText: '建议' }).count().catch(() => -1)
-    const singleScheduled = await page.evaluate(() => Array.from(document.querySelectorAll('[data-plan-item]')).filter((el) => /建议 \d{2}:\d{2}/.test(el.innerText)).length)
-    check('D', '默认专注单项模式：今日计划中只有 1 项获得时间建议', singleScheduled === 1, { singleScheduled, singleCount })
+    const singlePlan = await studyPlanStats()
+    const singleScheduled = singlePlan.scheduled.length
+    check('D', '默认专注单项模式：时间排程中只有 1 项获得时间建议', singleScheduled === 1, singlePlan)
     await gotoHash('/settings')
     await page.click('[data-settings-tab="study"]')
     await page.waitForSelector('[data-study-settings-section]', { timeout: 15000 })
@@ -318,12 +350,14 @@ async function main() {
     await page.waitForFunction((k) => { const el = document.querySelector('[data-study-override-item="' + k + '"]'); return el && el.innerText.includes('工作日') }, todayKey, { timeout: 10000 })
     await shot('04-settings', '时间管理设置区（多项并进 / 工作日节假日 / 自定义日期）')
     await gotoHash('/plan')
-    await page.waitForSelector('[data-plan-section]', { timeout: 15000 })
-    await page.waitForTimeout(600)
-    const multiScheduled = await page.evaluate(() => Array.from(document.querySelectorAll('[data-plan-item]')).filter((el) => /建议 \d{2}:\d{2}/.test(el.innerText)).length)
-    check('D', '多项并进模式：今日计划多项任务同时获得时间建议（≥2）', multiScheduled >= 2, { multiScheduled })
-    const modeBadge = await page.locator('[data-plan-section] h2').innerText()
-    check('D', '计划页标题模式徽标同步为「多项并进」', modeBadge.includes('多项并进'), modeBadge)
+    await page.waitForSelector('[data-plan-page]', { timeout: 15000 })
+    await page.waitForTimeout(500)
+    const multiPlan = await studyPlanStats()
+    check('D', '多项并进模式：时间排程中多项任务同时获得时间建议（≥2）', multiPlan.scheduled.length >= 2, multiPlan)
+    await clickPlanTab('settings')
+    await page.waitForSelector('[data-study-mode-option="multi"]', { timeout: 10000 })
+    const planModePressed = await page.getAttribute('[data-study-mode-option="multi"]', 'aria-pressed')
+    check('D', '计划页「设置与备份」同步为「多项并进」', planModePressed === 'true', planModePressed)
     await gotoHash('/')
     await page.waitForSelector('[data-study-today-summary]', { timeout: 15000 })
     await page.waitForTimeout(400)
@@ -335,6 +369,7 @@ async function main() {
   await step('C 可用时间与分区：固定额度、加时间、清空/离开、分区增删改', async () => {
     await gotoHash('/plan')
     await page.waitForSelector('[data-plan-page]', { timeout: 15000 })
+    await clickPlanTab('zones')
     await page.waitForSelector('[data-study-zone="zone-study"]', { timeout: 15000 })
     const zoneStudy = page.locator('[data-study-zone="zone-study"]')
     const effBefore = parseDuration(await zoneStudy.locator('[data-study-zone-effective]').innerText())
